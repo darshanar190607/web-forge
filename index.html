@@ -161,12 +161,126 @@
       #toast-container {
         transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1);
       }
+
+      /* Spatial Preloader Animations */
+      .loader-layer {
+        transform: rotate(var(--rot)) translate(var(--tx, 0px), var(--ty, 0px));
+        color: var(--color);
+        animation: glitch-shift 3.5s infinite ease-in-out alternate;
+        animation-delay: var(--delay);
+        will-change: transform, opacity;
+      }
+
+      @keyframes glitch-shift {
+        0% {
+          transform: rotate(var(--rot)) translate(0px, 0px);
+        }
+        25% {
+          transform: rotate(calc(var(--rot) + 0.6deg)) translate(-3px, 1px);
+        }
+        50% {
+          transform: rotate(calc(var(--rot) - 0.4deg)) translate(2px, -3px);
+        }
+        75% {
+          transform: rotate(calc(var(--rot) + 0.3deg)) translate(-1px, 2px);
+        }
+        100% {
+          transform: rotate(var(--rot)) translate(0px, 0px);
+        }
+      }
+
+      @keyframes loader-progress {
+        0% { width: 0%; }
+        100% { width: 100%; }
+      }
+      .animate-loader-progress {
+        animation: loader-progress 2.2s cubic-bezier(0.1, 0.85, 0.25, 1) forwards;
+      }
+
+      /* Spatial Rotated Accents & Hover States */
+      .spatial-tilt-1 { transform: rotate(-1.5deg); }
+      .spatial-tilt-2 { transform: rotate(2.5deg); }
+      .spatial-tilt-3 { transform: rotate(-3deg); }
+      .spatial-tilt-4 { transform: rotate(1.2deg); }
+
+      .spatial-btn-hover {
+        transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.4s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.4s ease, color 0.4s ease;
+      }
+      .spatial-btn-hover:hover {
+        transform: rotate(0deg) scale(1.04);
+      }
+
+      .spatial-link-hover {
+        transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), color 0.3s ease;
+        display: inline-block;
+      }
+      .spatial-link-hover:hover {
+        color: #00FFD4 !important;
+        transform: rotate(0deg) scale(1.1);
+      }
     </style>
   </head>
   <body class="h-full selection:bg-[#00FFD4]/30 selection:text-white">
 
+    <!-- ==================== SPATIAL PRELOADER ==================== -->
+    <div id="spatial-loader" class="fixed inset-0 bg-[#0A0A0F] z-[9999] flex flex-col justify-center items-center transition-all duration-800 ease-in-out font-mono">
+      <div class="relative w-full max-w-xl h-64 flex items-center justify-center select-none">
+        
+        <!-- Layer 1 (Back, lowest opacity) -->
+        <div class="loader-layer absolute text-center flex flex-col items-center justify-center pointer-events-none" style="--rot: -2deg; --color: rgba(255, 255, 255, 0.04); --delay: 0ms;">
+          <h1 class="text-6xl sm:text-7xl font-black tracking-tighter leading-none uppercase">RESTBYTE</h1>
+          <p class="text-[0.6rem] sm:text-xs uppercase tracking-widest mt-4 leading-relaxed max-w-[280px] sm:max-w-xs">
+            A Telemetry System<br>
+            for Space Management,<br>
+            Active Digital Twin<br>
+            & Interactive Booking.
+          </p>
+        </div>
+
+        <!-- Layer 2 (Middle-Back, amber tint) -->
+        <div class="loader-layer absolute text-center flex flex-col items-center justify-center pointer-events-none" style="--rot: 1.5deg; --color: rgba(255, 179, 71, 0.08); --delay: 100ms;">
+          <h1 class="text-6xl sm:text-7xl font-black tracking-tighter leading-none uppercase">RESTBYTE</h1>
+          <p class="text-[0.6rem] sm:text-xs uppercase tracking-widest mt-4 leading-relaxed max-w-[280px] sm:max-w-xs">
+            A Telemetry System<br>
+            for Space Management,<br>
+            Active Digital Twin<br>
+            & Interactive Booking.
+          </p>
+        </div>
+
+        <!-- Layer 3 (Middle-Front, teal tint) -->
+        <div class="loader-layer absolute text-center flex flex-col items-center justify-center pointer-events-none" style="--rot: -1deg; --color: rgba(0, 255, 212, 0.12); --delay: 200ms;">
+          <h1 class="text-6xl sm:text-7xl font-black tracking-tighter leading-none uppercase">RESTBYTE</h1>
+          <p class="text-[0.6rem] sm:text-xs uppercase tracking-widest mt-4 leading-relaxed max-w-[280px] sm:max-w-xs">
+            A Telemetry System<br>
+            for Space Management,<br>
+            Active Digital Twin<br>
+            & Interactive Booking.
+          </p>
+        </div>
+
+        <!-- Layer 4 (Front, full white) -->
+        <div class="loader-layer absolute text-center flex flex-col items-center justify-center" style="--rot: 0deg; --color: #ffffff; --delay: 300ms;">
+          <h1 class="text-6xl sm:text-7xl font-black tracking-tighter leading-none uppercase text-white">RESTBYTE<span class="text-[#00FFD4]">™</span></h1>
+          <p class="text-[0.6rem] sm:text-xs uppercase tracking-widest mt-4 leading-relaxed max-w-[280px] sm:max-w-xs text-white/70">
+            A Telemetry System<br>
+            for Space Management,<br>
+            Active Digital Twin<br>
+            & Interactive Booking.
+          </p>
+        </div>
+
+      </div>
+      
+      <!-- Progress Bar indicator in Spatial design -->
+      <div class="w-32 h-[1px] bg-white/10 relative overflow-hidden mt-8">
+        <div class="absolute left-0 top-0 bottom-0 bg-[#00FFD4] animate-loader-progress"></div>
+      </div>
+    </div>
+
     <!-- ==================== THREE.JS CANVAS BACKGROUND (FOR LANDING) ==================== -->
     <div id="landing-canvas-container" class="absolute inset-0 w-full h-full z-0 pointer-events-none"></div>
+    <div class="absolute inset-0 w-full h-full z-[1] pointer-events-none" style="background: radial-gradient(circle at center, rgba(10, 10, 15, 0.4) 0%, rgba(10, 10, 15, 0.85) 100%), linear-gradient(to bottom, rgba(10, 10, 15, 0.2), rgba(10, 10, 15, 0.8));"></div>
 
     <!-- ================================================================================= -->
     <!-- VIEW 1: LANDING SITE (z-index: 10 fits above canvas) -->
@@ -176,23 +290,23 @@
       <!-- Top Navigation bar -->
       <header class="w-full h-16 flex items-center justify-between z-20">
         <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-[12px] glass-panel-accent flex items-center justify-center">
+          <div class="w-10 h-10 rounded-[12px] glass-panel-accent flex items-center justify-center transition-transform duration-300 hover:rotate-[15deg]">
             <span class="w-2.5 h-2.5 rounded-full bg-[#00FFD4] pulse-indicator"></span>
           </div>
-          <span class="text-xl font-bold tracking-tight text-white hover:text-[#00FFD4] transition-colors cursor-pointer">
+          <span class="text-xl font-black tracking-tighter text-white hover:text-[#00FFD4] transition-colors cursor-pointer uppercase font-mono">
             Rest<span class="text-[#00FFD4]">Byte™</span>
           </span>
         </div>
 
-        <nav class="hidden md:flex items-center gap-8 text-[0.875rem] text-white/65 font-medium">
-          <a href="#" onclick="showView('library')" class="hover:text-[#00FFD4] transition-colors">Live Map</a>
-          <a href="#" onclick="showView('dashboard')" class="hover:text-[#00FFD4] transition-colors">Command Center</a>
-          <a href="#" onclick="showToast('About RestByte™', 'Operating floor planning, active tracking & intelligent digital system telemetry and scheduling.')" class="hover:text-[#00FFD4] transition-colors">About</a>
+        <nav class="hidden md:flex items-center gap-8 text-[0.75rem] font-bold tracking-widest font-mono">
+          <a href="#" onclick="showView('library')" class="spatial-link-hover spatial-tilt-1 text-white/70"><span>LIVE MAP</span></a>
+          <a href="#" onclick="showView('dashboard')" class="spatial-link-hover spatial-tilt-2 text-white/70"><span>COMMAND CENTER</span></a>
+          <a href="#" onclick="showToast('About RestByte™', 'Operating floor planning, active tracking & intelligent digital system telemetry and scheduling.')" class="spatial-link-hover spatial-tilt-3 text-white/70"><span>ABOUT</span></a>
         </nav>
 
         <div>
-          <button id="admin-login-btn" onclick="showToast('Admin Mode Enabled', 'Interactive dashboard functions and telemetry parameters are ready under Librarian permissions.')" class="hidden sm:inline-flex items-center px-5 py-2.5 rounded-full text-xs font-bold tracking-wider uppercase border border-white/8 hover:border-[#00FFD4]/25 bg-transparent hover:bg-[#00FFD4]/5 transition-all text-white/90">
-            Admin Login &rarr;
+          <button id="admin-login-btn" onclick="showToast('Admin Mode Enabled', 'Interactive dashboard functions and telemetry parameters are ready under Librarian permissions.')" class="hidden sm:inline-flex items-center px-5 py-2.5 rounded-full text-[0.65rem] font-bold tracking-widest uppercase border border-white/8 hover:border-[#00FFD4]/25 bg-transparent hover:bg-[#00FFD4]/5 transition-all text-white/90 font-mono spatial-btn-hover spatial-tilt-4">
+            ADMIN LOGIN &rarr;
           </button>
         </div>
       </header>
@@ -200,9 +314,9 @@
       <!-- Centered Hero content -->
       <div class="flex-1 flex flex-col justify-center items-center text-center max-w-4xl mx-auto z-10 px-4">
         <!-- Pulse dot badge -->
-        <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full glass-panel-accent mb-6">
+        <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full glass-panel-accent mb-6 spatial-tilt-1 font-mono">
           <span class="w-2 h-2 rounded-full bg-[#00FFD4] pulse-indicator"></span>
-          <span class="text-[0.675rem] font-bold tracking-wider uppercase text-[#00FFD4]">Smart Library OS · Live</span>
+          <span class="text-[0.65rem] font-bold tracking-wider uppercase text-[#00FFD4]">Smart Library OS · Live</span>
         </div>
 
         <!-- Headline with high-contrast text gradient -->
@@ -211,16 +325,16 @@
         </h1>
 
         <!-- Subheading -->
-        <p class="text-[0.95rem] sm:text-lg text-white/50 max-w-[540px] leading-relaxed mb-8">
+        <p class="text-[0.95rem] sm:text-lg text-white max-w-[540px] leading-relaxed mb-8 font-medium" style="text-shadow: 0 2px 10px rgba(0,0,0,0.95), 0 4px 24px rgba(0,0,0,0.95);">
           RestByte™ transforms your library into a real-time intelligent space — eliminating seat hoarding, maximising utilisation, and creating a frictionless study environment.
         </p>
 
         <!-- Dynamic Action Buttons -->
         <div class="flex flex-col sm:flex-row gap-4 items-center">
-          <button onclick="showView('library')" class="px-8 py-4.5 rounded-full text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-[#00FFD4] to-[#00c4a4] text-[#0A0A0F] shadow-[0_0_40px_rgba(0,255,212,0.3)] hover:shadow-[0_0_50px_rgba(0,255,212,0.45)] hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer">
+          <button onclick="showView('library')" class="px-8 py-4.5 rounded-full text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-[#00FFD4] to-[#00c4a4] text-[#0A0A0F] shadow-[0_0_40px_rgba(0,255,212,0.3)] hover:shadow-[0_0_50px_rgba(0,255,212,0.45)] hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer spatial-btn-hover spatial-tilt-2">
             Explore the Live Library
           </button>
-          <button onclick="showView('dashboard')" class="px-8 py-4.5 rounded-full text-xs font-bold uppercase tracking-wider bg-transparent text-white/70 border border-white/8 hover:text-[#00FFD4] hover:border-[#00FFD4]/25 transition-all cursor-pointer">
+          <button onclick="showView('dashboard')" class="px-8 py-4.5 rounded-full text-xs font-bold uppercase tracking-wider bg-transparent text-white/70 border border-white/8 hover:text-[#00FFD4] hover:border-[#00FFD4]/25 transition-all cursor-pointer spatial-btn-hover spatial-tilt-1">
             Command Center &rarr;
           </button>
         </div>
@@ -228,23 +342,23 @@
         <!-- Stats row (below hero) -->
         <div class="flex flex-wrap md:flex-nowrap justify-center gap-8 md:gap-14 mt-16 text-center">
           <div>
-            <div id="stat-utilisation" class="text-3xl font-extrabold text-[#00FFD4]">98%</div>
-            <div class="text-[0.625rem] font-bold tracking-widest text-white/40 uppercase mt-1">Utilisation Rate</div>
+            <div id="stat-utilisation" class="text-3xl font-extrabold text-[#00FFD4] drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">98%</div>
+            <div class="text-[0.625rem] font-bold tracking-widest text-white/75 uppercase mt-1" style="text-shadow: 0 1px 4px rgba(0,0,0,0.9);">Utilisation Rate</div>
           </div>
-          <div class="w-px h-8 bg-white/10 hidden sm:block self-center"></div>
+          <div class="w-px h-8 bg-white/20 hidden sm:block self-center"></div>
           <div>
-            <div class="text-3xl font-extrabold text-[#00FFD4]">0</div>
-            <div class="text-[0.625rem] font-bold tracking-widest text-white/40 uppercase mt-1">Ghost Seats Today</div>
+            <div class="text-3xl font-extrabold text-[#00FFD4] drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">0</div>
+            <div class="text-[0.625rem] font-bold tracking-widest text-white/75 uppercase mt-1" style="text-shadow: 0 1px 4px rgba(0,0,0,0.9);">Ghost Seats Today</div>
           </div>
-          <div class="w-px h-8 bg-white/10 hidden sm:block self-center"></div>
+          <div class="w-px h-8 bg-white/20 hidden sm:block self-center"></div>
           <div>
-            <div class="text-3xl font-extrabold text-[#00FFD4]">2.4×</div>
-            <div class="text-[0.625rem] font-bold tracking-widest text-white/40 uppercase mt-1">More Turnovers</div>
+            <div class="text-3xl font-extrabold text-[#00FFD4] drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">2.4×</div>
+            <div class="text-[0.625rem] font-bold tracking-widest text-white/75 uppercase mt-1" style="text-shadow: 0 1px 4px rgba(0,0,0,0.9);">More Turnovers</div>
           </div>
-          <div class="w-px h-8 bg-white/10 hidden sm:block self-center"></div>
+          <div class="w-px h-8 bg-white/20 hidden sm:block self-center"></div>
           <div>
-            <div class="text-3xl font-extrabold text-[#00FFD4]">120</div>
-            <div class="text-[0.625rem] font-bold tracking-widest text-white/40 uppercase mt-1">Managed Seats</div>
+            <div class="text-3xl font-extrabold text-[#00FFD4] drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">120</div>
+            <div class="text-[0.625rem] font-bold tracking-widest text-white/75 uppercase mt-1" style="text-shadow: 0 1px 4px rgba(0,0,0,0.9);">Managed Seats</div>
           </div>
         </div>
       </div>
@@ -1089,6 +1203,9 @@
         // Build desks and seat layout meshes
         build3DGrid();
 
+        // Build surrounding library environment (bookshelves and librarian)
+        buildLibraryEnvironment();
+
         // Raycasting interface setups
         raycaster = new THREE.Raycaster();
         mouse = new THREE.Vector2();
@@ -1287,6 +1404,376 @@
           deskGroups[seat.id] = group;
           scene.add(group);
         });
+      }
+
+      function buildLibraryEnvironment() {
+        // Create bookshelves in the corners
+        // Back corners (against the back wall at Z = -20)
+        createBookshelf(-20, -20, 0);
+        createBookshelf(-15, -20, 0);
+        createBookshelf(15, -20, 0);
+        createBookshelf(20, -20, 0);
+
+        // Side corners (against the side walls at X = -23.5 and 23.5)
+        createBookshelf(-23.5, -8, Math.PI / 2);
+        createBookshelf(-23.5, 4, Math.PI / 2);
+        createBookshelf(23.5, -8, -Math.PI / 2);
+        createBookshelf(23.5, 4, -Math.PI / 2);
+
+        // Front corners
+        createBookshelf(-20, 16, 0);
+        createBookshelf(20, 16, 0);
+
+        // Create the librarian desk and the librarian at the front/beginning
+        createLibrarian(0, 15.5, 0);
+      }
+
+      function createBookshelf(x, z, rotY) {
+        const shelfGroup = new THREE.Group();
+        shelfGroup.position.set(x, 0, z);
+        shelfGroup.rotation.y = rotY;
+
+        // Wood frame material
+        const woodMat = new THREE.MeshStandardMaterial({
+          color: 0x3d2314, // dark wood
+          roughness: 0.7,
+          metalness: 0.1
+        });
+
+        // Bookshelf dimensions: 4.0 wide, 6.0 tall, 1.0 deep
+        const w = 4.0;
+        const h = 6.0;
+        const d = 1.0;
+
+        // Back panel
+        const backGeo = new THREE.BoxGeometry(w, h, 0.1);
+        const back = new THREE.Mesh(backGeo, woodMat);
+        back.position.set(0, h/2, -d/2);
+        back.castShadow = true;
+        back.receiveShadow = true;
+        shelfGroup.add(back);
+
+        // Left panel
+        const sideGeo = new THREE.BoxGeometry(0.15, h, d);
+        const leftSide = new THREE.Mesh(sideGeo, woodMat);
+        leftSide.position.set(-w/2, h/2, 0);
+        leftSide.castShadow = true;
+        leftSide.receiveShadow = true;
+        shelfGroup.add(leftSide);
+
+        // Right panel
+        const rightSide = new THREE.Mesh(sideGeo, woodMat);
+        rightSide.position.set(w/2, h/2, 0);
+        rightSide.castShadow = true;
+        rightSide.receiveShadow = true;
+        shelfGroup.add(rightSide);
+
+        // Top panel
+        const topGeo = new THREE.BoxGeometry(w, 0.15, d);
+        const topSide = new THREE.Mesh(topGeo, woodMat);
+        topSide.position.set(0, h, 0);
+        topSide.castShadow = true;
+        topSide.receiveShadow = true;
+        shelfGroup.add(topSide);
+
+        // Bottom panel
+        const bottomGeo = new THREE.BoxGeometry(w, 0.2, d);
+        const bottomSide = new THREE.Mesh(bottomGeo, woodMat);
+        bottomSide.position.set(0, 0.1, 0);
+        bottomSide.castShadow = true;
+        bottomSide.receiveShadow = true;
+        shelfGroup.add(bottomSide);
+
+        // Shelf boards at different heights
+        const shelfHeights = [1.5, 3.0, 4.5];
+        const shelfGeo = new THREE.BoxGeometry(w - 0.15, 0.1, d - 0.1);
+        shelfHeights.forEach(shY => {
+          const shelf = new THREE.Mesh(shelfGeo, woodMat);
+          shelf.position.set(0, shY, 0);
+          shelf.castShadow = true;
+          shelf.receiveShadow = true;
+          shelfGroup.add(shelf);
+        });
+
+        // Add colorful books onto the shelves!
+        const bookColors = [
+          0xff3b5c, // red
+          0x00ffd4, // teal
+          0xffb347, // orange
+          0x3b82f6, // blue
+          0x10b981, // green
+          0x8b5cf6, // purple
+          0xec4899, // pink
+          0xf59e0b, // amber
+          0x059669, // emerald
+          0x0891b2  // cyan
+        ];
+
+        const shelfYPositions = [0.2, 1.6, 3.1, 4.6]; // heights where books sit
+        shelfYPositions.forEach(bookY => {
+          const bookCount = 12 + Math.floor(Math.random() * 5); // 12-16 books per shelf
+          const bookWidth = (w - 0.4) / bookCount;
+          for (let i = 0; i < bookCount; i++) {
+            if (Math.random() < 0.1) continue;
+
+            const bookH = 0.7 + Math.random() * 0.4; // 0.7 to 1.1 height
+            const bookW = bookWidth * 0.85;
+            const bookD = d * 0.75;
+
+            const bookColor = bookColors[Math.floor(Math.random() * bookColors.length)];
+            const bookMat = new THREE.MeshStandardMaterial({
+              color: bookColor,
+              roughness: 0.6,
+              metalness: 0.1
+            });
+            const bookGeo = new THREE.BoxGeometry(bookW, bookH, bookD);
+            const bookMesh = new THREE.Mesh(bookGeo, bookMat);
+            
+            const shelfLeft = -w/2 + 0.2;
+            const bookX = shelfLeft + i * bookWidth + bookWidth/2;
+            
+            bookMesh.position.set(bookX, bookY + bookH/2, 0.05);
+            bookMesh.castShadow = true;
+            bookMesh.receiveShadow = true;
+
+            if (Math.random() < 0.15) {
+              bookMesh.rotation.z = (Math.random() - 0.5) * 0.25;
+              bookMesh.position.y -= 0.05;
+            }
+
+            shelfGroup.add(bookMesh);
+          }
+        });
+
+        scene.add(shelfGroup);
+      }
+
+      function createLibrarian(x, z, rotY) {
+        const libGroup = new THREE.Group();
+        libGroup.position.set(x, 0, z);
+        libGroup.rotation.y = rotY;
+
+        // 1. Reception Desk
+        const deskWoodMat = new THREE.MeshStandardMaterial({ color: 0x2c1a10, roughness: 0.5 });
+        const deskCounterMat = new THREE.MeshStandardMaterial({ color: 0x00FFD4, emissive: 0x00FFD4, emissiveIntensity: 0.15, roughness: 0.1 });
+        
+        const deskBaseGeo = new THREE.BoxGeometry(5.0, 0.9, 1.2);
+        const deskBase = new THREE.Mesh(deskBaseGeo, deskWoodMat);
+        deskBase.position.set(0, 0.45, 0);
+        deskBase.castShadow = true;
+        deskBase.receiveShadow = true;
+        libGroup.add(deskBase);
+
+        const deskTopGeo = new THREE.BoxGeometry(5.2, 0.08, 1.4);
+        const deskTop = new THREE.Mesh(deskTopGeo, deskCounterMat);
+        deskTop.position.set(0, 0.94, 0);
+        deskTop.castShadow = true;
+        deskTop.receiveShadow = true;
+        libGroup.add(deskTop);
+
+        const stripeGeo = new THREE.BoxGeometry(4.4, 0.04, 0.04);
+        const stripeMat = new THREE.MeshStandardMaterial({ color: 0x00FFD4, emissive: 0x00FFD4, emissiveIntensity: 0.8 });
+        const stripe1 = new THREE.Mesh(stripeGeo, stripeMat);
+        stripe1.position.set(0, 0.5, 0.61);
+        libGroup.add(stripe1);
+
+        const stripe2 = new THREE.Mesh(stripeGeo, stripeMat);
+        stripe2.position.set(0, 0.3, 0.61);
+        libGroup.add(stripe2);
+
+        const plaqueGeo = new THREE.BoxGeometry(1.6, 0.3, 0.04);
+        const plaqueMat = new THREE.MeshStandardMaterial({ color: 0x141424, roughness: 0.2, metalness: 0.8 });
+        const plaque = new THREE.Mesh(plaqueGeo, plaqueMat);
+        plaque.position.set(0, 0.65, 0.62);
+        libGroup.add(plaque);
+
+        const plaqueTextGeo = new THREE.BoxGeometry(1.4, 0.1, 0.02);
+        const plaqueTextMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const plaqueText = new THREE.Mesh(plaqueTextGeo, plaqueTextMat);
+        plaqueText.position.set(0, 0.65, 0.64);
+        libGroup.add(plaqueText);
+
+        // 2. Laptop on desk
+        const laptopMat = new THREE.MeshStandardMaterial({ color: 0x050508, roughness: 0.3, metalness: 0.9 });
+        const laptopBaseGeo = new THREE.BoxGeometry(0.7, 0.03, 0.5);
+        const laptopBase = new THREE.Mesh(laptopBaseGeo, laptopMat);
+        laptopBase.position.set(-0.4, 0.99, 0.1);
+        laptopBase.rotation.y = 0.2;
+        libGroup.add(laptopBase);
+
+        const laptopScreenGeo = new THREE.BoxGeometry(0.7, 0.5, 0.03);
+        const laptopScreenMat = new THREE.MeshStandardMaterial({ color: 0x00FFD4, emissive: 0x00FFD4, emissiveIntensity: 0.6 });
+        const laptopScreen = new THREE.Mesh(laptopScreenGeo, laptopScreenMat);
+        laptopScreen.position.set(-0.4, 1.2, -0.1);
+        laptopScreen.rotation.y = 0.2;
+        laptopScreen.rotation.x = -0.15;
+        libGroup.add(laptopScreen);
+
+        // Warm Desk Lamp
+        const lampBaseGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.03, 8);
+        const lampBase = new THREE.Mesh(lampBaseGeo, laptopMat);
+        lampBase.position.set(1.2, 0.99, -0.2);
+        libGroup.add(lampBase);
+
+        const lampStemGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.6, 8);
+        const lampStem = new THREE.Mesh(lampStemGeo, laptopMat);
+        lampStem.position.set(1.2, 1.3, -0.2);
+        lampStem.rotation.x = 0.25;
+        libGroup.add(lampStem);
+
+        const lampHeadGeo = new THREE.CylinderGeometry(0.12, 0.2, 0.15, 8);
+        const lampHeadMat = new THREE.MeshStandardMaterial({ color: 0xffaa44, emissive: 0xffaa44, emissiveIntensity: 1.0 });
+        const lampHead = new THREE.Mesh(lampHeadGeo, laptopMat);
+        lampHead.position.set(1.2, 1.6, -0.1);
+        lampHead.rotation.x = 0.9;
+        libGroup.add(lampHead);
+
+        const lampBulbGeo = new THREE.SphereGeometry(0.08, 8, 8);
+        const lampBulb = new THREE.Mesh(lampBulbGeo, lampHeadMat);
+        lampBulb.position.set(1.2, 1.55, -0.07);
+        libGroup.add(lampBulb);
+
+        const lampLight = new THREE.PointLight(0xffaa44, 1.5, 4.0);
+        lampLight.position.set(1.2, 1.5, -0.07);
+        libGroup.add(lampLight);
+
+        // 3. Ergonomic Office Chair
+        const chairMat = new THREE.MeshStandardMaterial({ color: 0x1c1c28, roughness: 0.6 });
+        const seatHeight = 0.45;
+        
+        const chairSeatGeo = new THREE.BoxGeometry(0.7, 0.08, 0.65);
+        const chairSeat = new THREE.Mesh(chairSeatGeo, chairMat);
+        chairSeat.position.set(-0.3, seatHeight, -0.85);
+        chairSeat.castShadow = true;
+        libGroup.add(chairSeat);
+
+        const chairBackGeo = new THREE.BoxGeometry(0.7, 0.8, 0.08);
+        const chairBack = new THREE.Mesh(chairBackGeo, chairMat);
+        chairBack.position.set(-0.3, seatHeight + 0.45, -1.15);
+        chairBack.rotation.x = -0.05;
+        chairBack.castShadow = true;
+        libGroup.add(chairBack);
+
+        const chairBaseGeo = new THREE.CylinderGeometry(0.04, 0.04, seatHeight, 8);
+        const chairBase = new THREE.Mesh(chairBaseGeo, laptopMat);
+        chairBase.position.set(-0.3, seatHeight / 2, -0.85);
+        chairBase.castShadow = true;
+        libGroup.add(chairBase);
+
+        // 4. Stylized 3D Librarian Figure (Low-poly Man)
+        const manGroup = new THREE.Group();
+        manGroup.position.set(-0.3, seatHeight, -0.85);
+
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xffdbac, roughness: 0.6 });
+        const shirtMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.5 });
+        const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.7 });
+        const hairMat = new THREE.MeshStandardMaterial({ color: 0x4a3728, roughness: 0.8 });
+        
+        const torsoGeo = new THREE.BoxGeometry(0.5, 0.65, 0.35);
+        const torso = new THREE.Mesh(torsoGeo, shirtMat);
+        torso.position.set(0, 0.35, 0);
+        torso.castShadow = true;
+        manGroup.add(torso);
+
+        const neckGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.12, 8);
+        const neck = new THREE.Mesh(neckGeo, skinMat);
+        neck.position.set(0, 0.71, 0);
+        manGroup.add(neck);
+
+        const headGeo = new THREE.SphereGeometry(0.2, 16, 16);
+        const head = new THREE.Mesh(headGeo, skinMat);
+        head.position.set(0, 0.92, 0);
+        head.castShadow = true;
+        manGroup.add(head);
+
+        const hairGeo = new THREE.BoxGeometry(0.24, 0.18, 0.24);
+        const hair = new THREE.Mesh(hairGeo, hairMat);
+        hair.position.set(0, 1.02, -0.05);
+        manGroup.add(hair);
+
+        const hairSideburnsGeo = new THREE.BoxGeometry(0.22, 0.22, 0.05);
+        const hairSide1 = new THREE.Mesh(hairSideburnsGeo, hairMat);
+        hairSide1.position.set(-0.1, 0.95, -0.05);
+        manGroup.add(hairSide1);
+        const hairSide2 = new THREE.Mesh(hairSideburnsGeo, hairMat);
+        hairSide2.position.set(0.1, 0.95, -0.05);
+        manGroup.add(hairSide2);
+
+        const glassRimGeo = new THREE.BoxGeometry(0.08, 0.08, 0.02);
+        const glassesMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+        
+        const glassL = new THREE.Mesh(glassRimGeo, glassesMat);
+        glassL.position.set(-0.07, 0.92, 0.19);
+        manGroup.add(glassL);
+        
+        const glassR = new THREE.Mesh(glassRimGeo, glassesMat);
+        glassR.position.set(0.07, 0.92, 0.19);
+        manGroup.add(glassR);
+        
+        const glassBridgeGeo = new THREE.BoxGeometry(0.06, 0.02, 0.02);
+        const glassBridge = new THREE.Mesh(glassBridgeGeo, glassesMat);
+        glassBridge.position.set(0, 0.92, 0.19);
+        manGroup.add(glassBridge);
+
+        const armGeo = new THREE.CylinderGeometry(0.06, 0.05, 0.4, 8);
+        
+        const armL = new THREE.Mesh(armGeo, shirtMat);
+        armL.position.set(-0.3, 0.45, 0.15);
+        armL.rotation.x = 0.9;
+        armL.rotation.z = -0.15;
+        armL.castShadow = true;
+        manGroup.add(armL);
+
+        const forearmGeo = new THREE.CylinderGeometry(0.05, 0.045, 0.35, 8);
+        const forearmL = new THREE.Mesh(forearmGeo, skinMat);
+        forearmL.position.set(-0.3, 0.3, 0.4);
+        forearmL.rotation.x = 1.3;
+        forearmL.castShadow = true;
+        manGroup.add(forearmL);
+
+        const armR = new THREE.Mesh(armGeo, shirtMat);
+        armR.position.set(0.3, 0.45, 0.15);
+        armR.rotation.x = 0.8;
+        armR.rotation.z = 0.15;
+        armR.castShadow = true;
+        manGroup.add(armR);
+
+        const forearmR = new THREE.Mesh(forearmGeo, skinMat);
+        forearmR.position.set(0.3, 0.3, 0.4);
+        forearmR.rotation.x = 1.35;
+        forearmR.castShadow = true;
+        manGroup.add(forearmR);
+
+        const thighGeo = new THREE.CylinderGeometry(0.08, 0.07, 0.55, 8);
+        const thighL = new THREE.Mesh(thighGeo, pantsMat);
+        thighL.position.set(-0.15, 0.1, 0.25);
+        thighL.rotation.x = 1.4;
+        thighL.castShadow = true;
+        manGroup.add(thighL);
+
+        const thighR = new THREE.Mesh(thighGeo, pantsMat);
+        thighR.position.set(0.15, 0.1, 0.25);
+        thighR.rotation.x = 1.4;
+        thighR.castShadow = true;
+        manGroup.add(thighR);
+
+        const shinGeo = new THREE.CylinderGeometry(0.07, 0.06, 0.5, 8);
+        const shinL = new THREE.Mesh(shinGeo, pantsMat);
+        shinL.position.set(-0.15, -0.18, 0.5);
+        shinL.rotation.x = 0.1;
+        shinL.castShadow = true;
+        manGroup.add(shinL);
+
+        const shinR = new THREE.Mesh(shinGeo, pantsMat);
+        shinR.position.set(0.15, -0.18, 0.5);
+        shinR.rotation.x = 0.1;
+        shinR.castShadow = true;
+        manGroup.add(shinR);
+
+        manGroup.rotation.y = Math.PI;
+        libGroup.add(manGroup);
+
+        scene.add(libGroup);
       }
 
       function updateSeatMesh(seatId) {
@@ -2235,6 +2722,14 @@
         if (typeof lucide !== 'undefined') {
           lucide.createIcons();
         }
+
+        // Hide preloader smoothly after 2.2s loading progress animation
+        setTimeout(() => {
+          const loader = document.getElementById('spatial-loader');
+          if (loader) {
+            loader.classList.add('opacity-0', 'pointer-events-none');
+          }
+        }, 2200);
       });
     </script>
   </body>
