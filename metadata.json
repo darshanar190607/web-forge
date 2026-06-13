@@ -1,0 +1,6 @@
+{
+  "name": "RestByte",
+  "description": "Smart Library Space Management Platform for real-time digital-twin mapping and automated seat release.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

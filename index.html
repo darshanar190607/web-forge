@@ -1,0 +1,2241 @@
+<!doctype html>
+<html lang="en" class="h-full">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RestByte™ — Smart Library Space Management</title>
+    <!-- Tailwind CSS v4 Browser CDN -->
+    <script src="https://unpkg.com/@tailwindcss/browser@4"></script>
+    <!-- Three.js r128 CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- OrbitControls CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+
+      :root {
+        --bg-base: #0A0A0F;
+        --seat-available: #00FFD4;
+        --seat-reserved: #FFB347;
+        --seat-occupied: #FF3B5C;
+        --glass-bg: rgba(255, 255, 255, 0.04);
+        --glass-border: 1px solid rgba(255, 255, 255, 0.08);
+        --accent-border: 1px solid rgba(0, 255, 212, 0.25);
+      }
+
+      body {
+        font-family: 'Inter', system-ui, sans-serif;
+        background-color: var(--bg-base);
+        color: #ffffff;
+        margin: 0;
+        overflow: hidden;
+        height: 100vh;
+        user-select: none;
+      }
+
+      /* Custom Glassmorphism Utility */
+      .glass-panel {
+        background: var(--glass-bg);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: var(--glass-border);
+        border-radius: 14px;
+      }
+
+      .glass-panel-accent {
+        background: rgba(0, 255, 212, 0.02);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: var(--accent-border);
+        border-radius: 14px;
+      }
+
+      /* View transition system */
+      .view-container {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        transform: translateY(20px);
+        pointer-events: none;
+        transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        overflow: hidden;
+      }
+
+      .view-container.active {
+        opacity: 1;
+        transform: translateY(0);
+        pointer-events: all;
+      }
+
+      /* Pulse animation */
+      @keyframes pulse-teal {
+        0%, 100% {
+          opacity: 1;
+          box-shadow: 0 0 10px rgba(0, 255, 212, 0.6);
+        }
+        50% {
+          opacity: 0.4;
+          box-shadow: 0 0 2px rgba(0, 255, 212, 0.2);
+        }
+      }
+
+      .pulse-indicator {
+        animation: pulse-teal 2s infinite ease-in-out;
+      }
+
+      @keyframes pulse-green {
+        0%, 100% {
+          opacity: 1;
+          box-shadow: 0 0 12px #00FF88;
+        }
+        50% {
+          opacity: 0.5;
+          box-shadow: 0 0 3px #00FF88;
+        }
+      }
+
+      .pulse-operational {
+        animation: pulse-green 2s infinite ease-in-out;
+      }
+
+      /* 3D Tooltip style */
+      #three-tooltip {
+        position: absolute;
+        pointer-events: none;
+        background: rgba(10, 10, 15, 0.95);
+        border: 1px solid rgba(0, 255, 212, 0.3);
+        border-radius: 8px;
+        padding: 6px 12px;
+        font-size: 0.75rem;
+        font-weight: bold;
+        color: #ffffff;
+        backdrop-filter: blur(10px);
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+        z-index: 100;
+        display: none;
+        transition: opacity 0.15s ease;
+      }
+
+      /* Bobbing Animation for Scroll indicator */
+      @keyframes bob {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(12px); }
+      }
+      .scroll-down-bob {
+        animation: bob 2s infinite ease-in-out;
+      }
+
+      /* Grid striped forecast bars */
+      .hatched-bar {
+        background: repeating-linear-gradient(
+          45deg,
+          rgba(0, 255, 212, 0.15),
+          rgba(0, 255, 212, 0.15) 6px,
+          rgba(0, 255, 212, 0.03) 6px,
+          rgba(0, 255, 212, 0.03) 12px
+        );
+      }
+
+      /* Scrollbar fine styling */
+      ::-webkit-scrollbar {
+        width: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: rgba(255, 255, 255, 0.01);
+      }
+      ::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.08);
+        border-radius: 10px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: rgba(0, 255, 212, 0.25);
+      }
+
+      /* Toast enter/leave transitions */
+      #toast-container {
+        transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+    </style>
+  </head>
+  <body class="h-full selection:bg-[#00FFD4]/30 selection:text-white">
+
+    <!-- ==================== THREE.JS CANVAS BACKGROUND (FOR LANDING) ==================== -->
+    <div id="landing-canvas-container" class="absolute inset-0 w-full h-full z-0 pointer-events-none"></div>
+
+    <!-- ================================================================================= -->
+    <!-- VIEW 1: LANDING SITE (z-index: 10 fits above canvas) -->
+    <!-- ================================================================================= -->
+    <main id="view-landing" class="view-container active z-10 flex flex-col justify-between h-full px-6 sm:px-12 md:px-20 py-8">
+      
+      <!-- Top Navigation bar -->
+      <header class="w-full h-16 flex items-center justify-between z-20">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-[12px] glass-panel-accent flex items-center justify-center">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#00FFD4] pulse-indicator"></span>
+          </div>
+          <span class="text-xl font-bold tracking-tight text-white hover:text-[#00FFD4] transition-colors cursor-pointer">
+            Rest<span class="text-[#00FFD4]">Byte™</span>
+          </span>
+        </div>
+
+        <nav class="hidden md:flex items-center gap-8 text-[0.875rem] text-white/65 font-medium">
+          <a href="#" onclick="showView('library')" class="hover:text-[#00FFD4] transition-colors">Live Map</a>
+          <a href="#" onclick="showView('dashboard')" class="hover:text-[#00FFD4] transition-colors">Command Center</a>
+          <a href="#" onclick="showToast('About RestByte™', 'Operating floor planning, active tracking & intelligent digital system telemetry and scheduling.')" class="hover:text-[#00FFD4] transition-colors">About</a>
+        </nav>
+
+        <div>
+          <button id="admin-login-btn" onclick="showToast('Admin Mode Enabled', 'Interactive dashboard functions and telemetry parameters are ready under Librarian permissions.')" class="hidden sm:inline-flex items-center px-5 py-2.5 rounded-full text-xs font-bold tracking-wider uppercase border border-white/8 hover:border-[#00FFD4]/25 bg-transparent hover:bg-[#00FFD4]/5 transition-all text-white/90">
+            Admin Login &rarr;
+          </button>
+        </div>
+      </header>
+
+      <!-- Centered Hero content -->
+      <div class="flex-1 flex flex-col justify-center items-center text-center max-w-4xl mx-auto z-10 px-4">
+        <!-- Pulse dot badge -->
+        <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full glass-panel-accent mb-6">
+          <span class="w-2 h-2 rounded-full bg-[#00FFD4] pulse-indicator"></span>
+          <span class="text-[0.675rem] font-bold tracking-wider uppercase text-[#00FFD4]">Smart Library OS · Live</span>
+        </div>
+
+        <!-- Headline with high-contrast text gradient -->
+        <h1 class="text-[2.8rem] sm:text-[4rem] md:text-[5.5rem] font-extrabold tracking-tight leading-[0.95] max-w-3xl mb-6 bg-gradient-to-br from-white via-[#00FFD4] to-[#FFB347] bg-clip-text text-transparent">
+          Every seat. Intelligently managed.
+        </h1>
+
+        <!-- Subheading -->
+        <p class="text-[0.95rem] sm:text-lg text-white/50 max-w-[540px] leading-relaxed mb-8">
+          RestByte™ transforms your library into a real-time intelligent space — eliminating seat hoarding, maximising utilisation, and creating a frictionless study environment.
+        </p>
+
+        <!-- Dynamic Action Buttons -->
+        <div class="flex flex-col sm:flex-row gap-4 items-center">
+          <button onclick="showView('library')" class="px-8 py-4.5 rounded-full text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-[#00FFD4] to-[#00c4a4] text-[#0A0A0F] shadow-[0_0_40px_rgba(0,255,212,0.3)] hover:shadow-[0_0_50px_rgba(0,255,212,0.45)] hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer">
+            Explore the Live Library
+          </button>
+          <button onclick="showView('dashboard')" class="px-8 py-4.5 rounded-full text-xs font-bold uppercase tracking-wider bg-transparent text-white/70 border border-white/8 hover:text-[#00FFD4] hover:border-[#00FFD4]/25 transition-all cursor-pointer">
+            Command Center &rarr;
+          </button>
+        </div>
+
+        <!-- Stats row (below hero) -->
+        <div class="flex flex-wrap md:flex-nowrap justify-center gap-8 md:gap-14 mt-16 text-center">
+          <div>
+            <div id="stat-utilisation" class="text-3xl font-extrabold text-[#00FFD4]">98%</div>
+            <div class="text-[0.625rem] font-bold tracking-widest text-white/40 uppercase mt-1">Utilisation Rate</div>
+          </div>
+          <div class="w-px h-8 bg-white/10 hidden sm:block self-center"></div>
+          <div>
+            <div class="text-3xl font-extrabold text-[#00FFD4]">0</div>
+            <div class="text-[0.625rem] font-bold tracking-widest text-white/40 uppercase mt-1">Ghost Seats Today</div>
+          </div>
+          <div class="w-px h-8 bg-white/10 hidden sm:block self-center"></div>
+          <div>
+            <div class="text-3xl font-extrabold text-[#00FFD4]">2.4×</div>
+            <div class="text-[0.625rem] font-bold tracking-widest text-white/40 uppercase mt-1">More Turnovers</div>
+          </div>
+          <div class="w-px h-8 bg-white/10 hidden sm:block self-center"></div>
+          <div>
+            <div class="text-3xl font-extrabold text-[#00FFD4]">120</div>
+            <div class="text-[0.625rem] font-bold tracking-widest text-white/40 uppercase mt-1">Managed Seats</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom vertical scroll hint line fading teal-to-transparent -->
+      <div class="w-full flex justify-center py-4 z-10">
+        <div class="flex flex-col items-center">
+          <div class="w-[1.2px] h-8 bg-gradient-to-b from-[#00FFD4] to-transparent scroll-down-bob"></div>
+        </div>
+      </div>
+    </main>
+
+
+    <!-- ================================================================================= -->
+    <!-- VIEW 2: LIVE LIBRARY (BOOKING SCREEN) -->
+    <!-- ================================================================================= -->
+    <main id="view-library" class="view-container flex flex-col h-full bg-[#0A0A0F] z-20">
+      
+      <!-- Main Header bar -->
+      <header class="h-16 shrink-0 flex items-center justify-between px-6 border-b border-white/8 backdrop-blur-md bg-[#0A0A0F]/80 z-20">
+        <div class="flex items-center gap-2">
+          <span class="text-sm font-bold tracking-wider text-white">RestByte™</span>
+          <span class="text-white/20">|</span>
+          <span class="text-xs text-white/50 font-bold uppercase tracking-widest">Live Map</span>
+        </div>
+
+        <div class="flex items-center gap-2.5 bg-white/3 border border-white/6 px-4 py-1.5 rounded-full">
+          <span class="w-2 h-2 rounded-full bg-[#00FFD4] pulse-indicator"></span>
+          <span class="text-[0.675rem] font-bold tracking-widest uppercase text-white/80">
+            <span id="header-available-count">74</span> seats · Real-time
+          </span>
+        </div>
+
+        <div>
+          <button onclick="showView('landing')" class="px-5 py-2 rounded-full text-[0.7rem] font-bold tracking-wider uppercase border border-white/8 hover:text-[#00FFD4] hover:border-[#00FFD4]/25 bg-transparent transition-all">
+            &larr; Back
+          </button>
+        </div>
+      </header>
+
+      <!-- Legend bar below header -->
+      <section class="h-11 shrink-0 flex items-center justify-between px-6 border-b border-white/8 bg-white/1 select-none text-[0.7rem] font-bold tracking-wider uppercase text-white/50">
+        <div class="flex items-center gap-6">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-sm bg-[#00FFD4]"></span>
+            <span>Available</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-sm bg-[#FFB347]"></span>
+            <span>Reserved</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-sm bg-[#FF3B5C]"></span>
+            <span>Occupied</span>
+          </div>
+        </div>
+        <div>
+          <span class="text-white/30 lowercase italic">Click a seat in the 3D grid to interact</span>
+        </div>
+      </section>
+
+      <!-- Main Workspace -->
+      <div class="flex-1 flex min-h-0 relative">
+        
+        <!-- Interactive 3D Canvas (Left Pane) -->
+        <div id="booking-canvas-container" class="flex-1 h-full relative bg-[#050508] cursor-grab active:cursor-grabbing">
+          <!-- Live floating tooltip aligned via mouse pointer -->
+          <div id="three-tooltip">A3 · Available</div>
+
+          <!-- 2D Schematic Plan Container (hidden by default) -->
+          <div id="booking-2d-plan" class="absolute inset-0 hidden overflow-y-auto bg-[#07070a] p-6 lg:p-8 flex flex-col justify-start items-center z-10 select-none pb-24">
+              <!-- Top quick filters -->
+              <div class="w-full max-w-4xl flex flex-col sm:flex-row justify-between items-stretch sm:items-center mb-6 gap-4 border-b border-white/5 pb-4">
+                <div class="flex items-center gap-3">
+                  <span class="text-[0.675rem] font-bold text-white/50 uppercase tracking-widest">Zone:</span>
+                  <div class="flex gap-1 bg-white/2 border border-white/6 p-0.5 rounded-xl">
+                    <button id="zone-btn-ALL" onclick="filter2DZone('ALL')" class="zone-filter-btn px-4 py-1.5 rounded-lg text-[0.65rem] font-bold uppercase tracking-wider bg-[#00FFD4]/10 text-[#00FFD4] transition-all cursor-pointer">All</button>
+                    <button id="zone-btn-A" onclick="filter2DZone('A')" class="zone-filter-btn px-4 py-1.5 rounded-lg text-[0.65rem] font-bold uppercase tracking-wider text-white/40 hover:text-white transition-all cursor-pointer">Zone A</button>
+                    <button id="zone-btn-B" onclick="filter2DZone('B')" class="zone-filter-btn px-4 py-1.5 rounded-lg text-[0.65rem] font-bold uppercase tracking-wider text-white/40 hover:text-white transition-all cursor-pointer">Zone B</button>
+                    <button id="zone-btn-C" onclick="filter2DZone('C')" class="zone-filter-btn px-4 py-1.5 rounded-lg text-[0.65rem] font-bold uppercase tracking-wider text-white/40 hover:text-white transition-all cursor-pointer">Zone C</button>
+                  </div>
+                </div>
+                <!-- Search Input -->
+                <div class="relative w-full sm:w-64">
+                  <span class="absolute left-3 top-1/2 -translate-y-1/2 text-white/40 text-xs">🔍</span>
+                  <input id="seat-search-input" oninput="searchSeats(this.value)" type="text" placeholder="Search Seat ID (e.g. A3)..." class="w-full bg-white/3 border border-white/6 pl-9 pr-4 py-2 rounded-xl text-xs font-mono text-white placeholder-white/25 focus:outline-none focus:border-[#00FFD4]/40 transition-all" />
+                </div>
+              </div>
+              
+              <!-- Large 2D Layout Map Grid -->
+              <div class="w-full max-w-4xl border border-white/5 rounded-2xl bg-white/1 p-6">
+                <div id="booking-2d-grid" class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-12 gap-2 py-1">
+                  <!-- Dynamically drawn 120 big seat buttons with detail badges -->
+                </div>
+              </div>
+          </div>
+
+          <!-- Floating View Modes Toggle (Bottom Center) -->
+          <div class="absolute bottom-6 left-1/2 -translate-x-1/2 flex gap-1.5 p-1 rounded-full bg-[#0A0A0F]/95 border border-white/10 shadow-[0_10px_40px_rgba(0,0,0,0.8)] z-40 select-none">
+            <button id="toggle-view-3d" onclick="setLibraryViewMode('3d')" class="px-5 py-2 rounded-full text-[0.675rem] font-bold uppercase tracking-wider transition-all cursor-pointer bg-[#00FFD4] text-[#0A0A0F] shadow-[0_0_15px_rgba(0,255,212,0.3)]">
+              3D Twin View
+            </button>
+            <button id="toggle-view-2d" onclick="setLibraryViewMode('2d')" class="px-5 py-2 rounded-full text-[0.675rem] font-bold uppercase tracking-wider text-white/50 hover:text-white transition-all cursor-pointer">
+              2D Floor Plan
+            </button>
+          </div>
+        </div>
+
+        <!-- Sidebar Panel (Right Sidebar) -->
+        <aside class="w-80 shrink-0 border-l border-white/8 backdrop-blur-xl bg-[#0A0A0F]/60 flex flex-col justify-between h-full overflow-hidden">
+          
+          <!-- Selected seat detail and actions -->
+          <div class="flex-1 flex flex-col min-h-0">
+            
+            <!-- Standard dynamic card section -->
+            <div id="sidebar-seat-card" class="p-6 border-b border-white/8">
+              <div class="flex items-center justify-between mb-2">
+                <h2 id="sidebar-seat-label" class="text-2xl font-bold tracking-tight text-white">Select a seat</h2>
+                <div id="sidebar-seat-status-badge" class="px-3 py-1 rounded-full text-[0.6rem] font-bold uppercase tracking-wider border border-white/10 text-white/40 bg-white/2">
+                  No Selection
+                </div>
+              </div>
+              <p id="sidebar-seat-details" class="text-xs text-white/40">Select a computer terminal/desk from the 3D twin grid to book, check in, or release.</p>
+            </div>
+
+            <!-- Dynamic panels below Card depending on state -->
+            <div class="flex-1 overflow-y-auto p-6 space-y-6">
+
+              <!-- AWAY TIMER BLOCK (Hidden unless seat is reserved or away) -->
+              <div id="sidebar-away-timer" class="hidden p-4 rounded-xl border border-[#FFB347]/20 bg-[#FFB347]/5">
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="text-[0.625rem] font-bold tracking-wider text-[#FFB347] uppercase">⏱ Period Remaining</span>
+                  <span class="text-[0.55rem] font-bold bg-[#FFB347]/15 text-[#FFB347] border border-[#FFB347]/20 px-2 py-0.5 rounded-full uppercase">Countdown</span>
+                </div>
+                <div id="sidebar-countdown-value" class="text-3xl font-extrabold text-[#FFB347] tracking-tight font-mono">
+                  30:00
+                </div>
+                <p class="text-[0.65rem] text-white/40 mt-2 leading-relaxed">The system will release this seat and restore its availability status if check-in doesn't occur before expiration.</p>
+              </div>
+
+              <!-- DURATION PICKER BLOCK (Hidden when seat is occupied or reserved) -->
+              <div id="sidebar-duration-picker" class="hidden space-y-3">
+                <span class="text-[0.625rem] font-bold tracking-widest text-[#00FFD4] uppercase">Reserve Duration</span>
+                <div class="grid grid-cols-2 gap-2">
+                  <button onclick="setReservationDuration(30, this)" class="duration-pill px-3 py-2.5 rounded-full text-xs font-bold text-white/50 border border-white/6 hover:text-white hover:border-[#00FFD4]/20 transition-all cursor-pointer">
+                    30 Min
+                  </button>
+                  <button onclick="setReservationDuration(60, this)" class="duration-pill px-3 py-2.5 rounded-full text-xs font-bold text-white/50 border border-white/6 hover:text-white hover:border-[#00FFD4]/20 transition-all cursor-pointer">
+                    1 Hour
+                  </button>
+                  <button onclick="setReservationDuration(120, this)" class="duration-pill px-3 py-2.5 rounded-full text-xs font-bold text-white/50 border border-white/6 hover:text-white hover:border-[#00FFD4]/20 transition-all cursor-pointer">
+                    2 Hours
+                  </button>
+                  <button onclick="setReservationDuration(180, this)" class="duration-pill px-3 py-2.5 rounded-full text-xs font-bold text-white/50 border border-white/6 hover:text-white hover:border-[#00FFD4]/20 transition-all cursor-pointer">
+                    3 Hours
+                  </button>
+                </div>
+              </div>
+
+              <!-- Primary action controllers -->
+              <div class="space-y-3">
+                <button id="sidebar-primary-btn" disabled class="w-full py-4 rounded-xl text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/6 text-white/30 cursor-not-allowed transition-all">
+                  Select a Seat
+                </button>
+
+                <button id="sidebar-release-btn" class="hidden w-full py-3 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#FF3B5C]/10 hover:bg-[#FF3B5C]/15 text-[#FF3B5C] border border-[#FF3B5C]/20 transition-all cursor-pointer">
+                  Release Seat
+                </button>
+              </div>
+
+              <!-- QR Instruction card -->
+              <div class="flex gap-3.5 p-4 rounded-xl border border-white/5 bg-white/2 select-none">
+                <div class="shrink-0 w-8 h-8 rounded border border-white/10 flex items-center justify-center bg-[#050508] p-1">
+                  <!-- Custom SVG vector representing QR frame -->
+                  <svg class="w-full h-full text-white/40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <rect x="2" y="2" width="6" height="6" stroke-width="2" rx="1"/>
+                    <rect x="16" y="2" width="6" height="6" stroke-width="2" rx="1"/>
+                    <rect x="2" y="16" width="6" height="6" stroke-width="2" rx="1"/>
+                    <path d="M16 16h2v2h-2zm4 4h2v2h-2zm-2 2h2V18h-2z" stroke-width="2"/>
+                  </svg>
+                </div>
+                <div class="space-y-0.5">
+                  <span class="text-[0.625rem] font-bold tracking-wider uppercase text-white/80">Instant Workspace Connect</span>
+                  <p class="text-[0.65rem] text-white/40 leading-relaxed">Authenticate your device by scanning the physical desk micro QR when you arrive to complete check-in.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Activity logger (Sidebar Footer) -->
+          <div class="h-44 shrink-0 border-t border-white/8 p-4 flex flex-col justify-between overflow-hidden bg-black/15">
+            <span class="text-[0.55rem] font-bold tracking-widest text-white/30 uppercase block mb-2">Live Activity Logger</span>
+            <div id="booking-feed" class="flex-1 overflow-y-auto space-y-2 pr-1 font-mono text-[0.625rem] text-white/55">
+              <!-- Logs dynamic generation -->
+              <div class="flex items-start gap-1.5">
+                <span class="text-[#00FFD4]">✓</span>
+                <span>Space monitor system active on Floor 2.</span>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+
+    <!-- ================================================================================= -->
+    <!-- VIEW 3: LIBRARIAN COMMAND CENTER DASHBOARD -->
+    <!-- ================================================================================= -->
+    <main id="view-dashboard" class="view-container flex flex-col h-full bg-[#0A0A0F] z-30">
+      
+      <!-- Top Navigation bar -->
+      <header class="h-16 shrink-0 flex items-center justify-between px-6 border-b border-b-white/8 backdrop-blur-md bg-[#0A0A0F]/80 z-20">
+        <div class="flex flex-wrap items-center gap-4">
+          <!-- Logo RestByte -->
+          <span class="text-sm font-bold tracking-tight text-white hover:text-[#00FFD4] transition-colors cursor-pointer">
+            Rest<span class="text-[#00FFD4]">Byte™</span>
+          </span>
+          <div class="w-px h-5 bg-white/10 self-center"></div>
+
+          <!-- Systems Status operational indicator -->
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-[#00FF88] pulse-operational"></span>
+            <span class="text-[0.65rem] font-bold uppercase tracking-wider text-white/80">Systems Operational</span>
+          </div>
+          <div class="w-px h-5 bg-white/10 self-center"></div>
+
+          <!-- Digital Clock indicator (numerical values updated dynamically) -->
+          <div id="dash-live-clock" class="text-xs font-bold tracking-widest text-[#00FFD4] font-mono uppercase">
+            11:42:01 AM · JUN 13
+          </div>
+          <div class="w-px h-5 bg-white/10 self-center"></div>
+
+          <!-- Library Division identifier -->
+          <span class="hidden md:inline-block text-[0.65rem] font-bold uppercase tracking-widest text-white/40">
+            Central Library &middot; Floor 2
+          </span>
+        </div>
+
+        <div class="flex items-center gap-4">
+          <!-- AI Predictive Forecast Toggle Button -->
+          <div class="flex items-center gap-3">
+            <span class="text-[0.65rem] font-semibold tracking-wider text-white/60 uppercase">AI Forecast</span>
+            <button id="ai-toggle-switch" onclick="toggleAIForecast()" class="w-9 h-5 rounded-full p-0.5 bg-white/10 relative transition-all duration-300">
+              <span id="ai-toggle-knob" class="absolute block w-4 h-4 rounded-full bg-white/40 left-0.5 top-0.5 transition-all"></span>
+            </button>
+          </div>
+
+          <button onclick="showView('landing')" class="px-5 py-2.5 rounded-full text-xs font-bold tracking-wider uppercase border border-white/8 hover:text-[#00FFD4] hover:border-[#00FFD4]/25 bg-transparent transition-all">
+            &larr; Home
+          </button>
+        </div>
+      </header>
+
+      <!-- Dashboard grid content workspace -->
+      <div class="flex-1 flex min-h-0">
+        
+        <!-- Main Stats and visual charts space -->
+        <div class="flex-1 overflow-y-auto p-6 space-y-5">
+          
+          <!-- KPI GRID: Row of 4 critical metrics -->
+          <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 select-none">
+            
+            <!-- Card 1 — Available Seats -->
+            <div class="glass-panel p-5 relative overflow-hidden group">
+              <div class="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-[#00FFD4] to-transparent"></div>
+              <div class="flex justify-between items-start mb-3">
+                <span class="text-[0.625rem] font-semibold tracking-wider uppercase text-white/40">Available Desks</span>
+                <span class="text-[0.55rem] font-bold tracking-wider text-[#00FFD4] uppercase bg-[#00FFD4]/10 border border-[#00FFD4]/25 px-2.5 py-0.5 rounded-full">
+                  &uarr; 12%
+                </span>
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="w-7 h-7 rounded-full flex items-center justify-center bg-[#00FFD4]/15 text-[#00FFD4] text-xs font-bold">⊙</span>
+                <div id="kpi-available-value" class="text-3xl font-extrabold tracking-tight text-white font-mono">74</div>
+              </div>
+            </div>
+
+            <!-- Card 2 — Active occupied seats -->
+            <div class="glass-panel p-5 relative overflow-hidden group">
+              <div class="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-[#FF3B5C] to-transparent"></div>
+              <div class="flex justify-between items-start mb-3">
+                <span class="text-[0.625rem] font-semibold tracking-wider uppercase text-white/40">Active Occupied</span>
+                <span class="text-[0.55rem] font-bold tracking-wider text-white/50 uppercase bg-white/5 border border-white/10 px-2.5 py-0.5 rounded-full">
+                  &rarr; stable
+                </span>
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="w-7 h-7 rounded-full flex items-center justify-center bg-[#FF3B5C]/15 text-[#FF3B5C] text-xs">●</span>
+                <div id="kpi-occupied-value" class="text-3xl font-extrabold tracking-tight text-white font-mono">28</div>
+              </div>
+            </div>
+
+            <!-- Card 3 — Away Mode alert seats -->
+            <div class="glass-panel p-5 relative overflow-hidden group">
+              <div class="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-[#FFB347] to-transparent"></div>
+              <div class="flex justify-between items-start mb-3">
+                <span class="text-[0.625rem] font-semibold tracking-wider uppercase text-white/40">Temporary Away</span>
+                <span class="text-[0.55rem] font-bold tracking-wider text-[#FFB347] uppercase bg-[#FFB347]/10 border border-[#FFB347]/25 px-2.5 py-0.5 rounded-full">
+                  ⚠ 3 alert
+                </span>
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="w-7 h-7 rounded-full flex items-center justify-center bg-[#FFB347]/15 text-[#FFB347] text-xs">◑</span>
+                <div id="kpi-away-value" class="text-3xl font-extrabold tracking-tight text-white font-mono">6</div>
+              </div>
+            </div>
+
+            <!-- Card 4 — Reserved / Abandoned auto release -->
+            <div class="glass-panel p-5 relative overflow-hidden group">
+              <div class="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-white/30 to-transparent"></div>
+              <div class="flex justify-between items-start mb-3">
+                <span class="text-[0.625rem] font-semibold tracking-wider uppercase text-white/40">Reserved Spaces</span>
+                <span class="text-[0.55rem] font-bold tracking-wider text-[#FF3B5C] uppercase bg-[#FF3B5C]/10 border border-[#FF3B5C]/25 px-2.5 py-0.5 rounded-full">
+                  &darr; active
+                </span>
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="w-7 h-7 rounded-full flex items-center justify-center bg-white/10 text-white/70 text-xs">✕</span>
+                <div id="kpi-reserved-value" class="text-3xl font-extrabold tracking-tight text-white font-mono">12</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Charts Row grid -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            
+            <!-- Heatmap section -->
+            <section class="glass-panel p-5">
+              <div class="flex items-center justify-between mb-4">
+                <div class="space-y-0.5">
+                  <h3 class="text-xs font-bold tracking-wider text-white uppercase">Peak Utilisation Heatmap</h3>
+                  <p class="text-[0.65rem] text-white/40">Telemetry analytics showing peak hour occupancy levels through operational scheduling.</p>
+                </div>
+                <div class="flex items-center gap-3 text-[0.55rem] font-semibold tracking-widest text-white/40 uppercase">
+                  <span>Low</span>
+                  <div class="flex gap-0.5">
+                    <span class="w-2.5 h-2.5 rounded bg-[#00FFD4]/15"></span>
+                    <span class="w-2.5 h-2.5 rounded bg-[#00FFD4]/40"></span>
+                    <span class="w-2.5 h-2.5 rounded bg-[#00FFD4]/70"></span>
+                    <span class="w-2.5 h-2.5 rounded bg-[#00FFD4]"></span>
+                  </div>
+                  <span>Peak</span>
+                </div>
+              </div>
+
+              <!-- Heatmap hourly cells block (07:00 to 18:00) -->
+              <div class="space-y-2">
+                <div id="heatmap-grid" class="grid grid-cols-12 gap-1.5 select-none">
+                  <!-- Generating columns dynamically via JS -->
+                </div>
+                <div class="grid grid-cols-12 text-center text-[0.6rem] font-bold tracking-wider text-white/20 uppercase">
+                  <span>07h</span>
+                  <span>08h</span>
+                  <span>09h</span>
+                  <span>10h</span>
+                  <span>11h</span>
+                  <span>12h</span>
+                  <span>13h</span>
+                  <span>14h</span>
+                  <span>15h</span>
+                  <span>16h</span>
+                  <span>17h</span>
+                  <span>18h</span>
+                </div>
+              </div>
+            </section>
+
+            <!-- AI Predictive Forecast section -->
+            <section id="ai-forecast-card" class="glass-panel p-5 border border-[#00FFD4]/15 bg-[#00FFD4]/2">
+              <div class="space-y-0.5 mb-4">
+                <h3 class="text-xs font-bold tracking-wider text-[#00FFD4] uppercase flex items-center gap-1.5">
+                  <span>✦ AI Forecast — Next 4 Hours</span>
+                </h3>
+                <p class="text-[0.65rem] text-[#00FFD4]/60">Neural telemetry projection of anticipated library utilization and floor turnover rates.</p>
+              </div>
+
+              <!-- Bar graph component -->
+              <div class="h-16 flex items-end gap-1 mb-2 border-b border-white/5 select-none">
+                <!-- Generating actual vs forecasted bars dynamically -->
+                <div id="ai-bars-container" class="w-full h-full flex items-end justify-between px-1">
+                  <!-- Generated elements using heights -->
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between mt-2.5 text-[0.55rem] font-semibold text-white/40 uppercase tracking-widest leading-none select-none">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-2.5 h-2 rounded bg-gradient-to-t from-[#00FFD4] to-[#00b293]"></span>
+                  <span>Historical Occupancy</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span class="w-2.5 h-2 rounded border border-dashed border-[#00FFD4]/60 hatched-bar"></span>
+                  <span>Projected Core Load</span>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- Desk physical schematic layout grid -->
+          <section class="glass-panel p-5">
+            <div class="flex flex-wrap justify-between items-center mb-4 gap-2">
+              <div class="space-y-0.5">
+                <h3 class="text-xs font-bold tracking-wider text-white uppercase">Floor 2 Desk Schematic Matrix</h3>
+                <p class="text-[0.65rem] text-white/40">Real-time status overview of the 120 desk spaces. Click any terminal to access telemetry actions.</p>
+              </div>
+              
+              <div class="flex items-center gap-3 text-[0.55rem] uppercase tracking-wider font-semibold">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-[#00FFD4]"></span>
+                  <span class="text-white/60">Free</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-[#FFB347]"></span>
+                  <span class="text-white/60">Hold</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-[#FF3B5C]"></span>
+                  <span class="text-white/60">Use</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Custom 12-column Grid display mapping -->
+            <div class="overflow-x-auto min-w-full">
+              <div id="dash-matrix-wrapper" class="grid grid-cols-12 gap-1.5 min-w-[700px] select-none py-1">
+                <!-- Generating 120 blocks dynamically in JS -->
+              </div>
+            </div>
+          </section>
+
+        </div>
+
+        <!-- Sidebar stats tracking panel (Right Command Sidebar) -->
+        <aside class="w-76 shrink-0 border-l border-white/8 backdrop-blur-xl bg-[#0A0A0F]/60 flex flex-col justify-between h-full overflow-hidden">
+          
+          <!-- Large Live Activity logger -->
+          <div class="flex-1 overflow-hidden p-5 flex flex-col min-h-0">
+            <div class="flex items-center justify-between mb-4 select-none shrink-0 border-b border-white/5 pb-2">
+              <span class="text-2xs font-bold tracking-widest text-[#00FFD4] uppercase">Live Activity Logs</span>
+              <span class="w-1.5 h-1.5 rounded-full bg-[#00FFD4] pulse-indicator"></span>
+            </div>
+
+            <div id="dash-activity-feed" class="flex-1 overflow-y-auto space-y-3 pr-1">
+              <!-- Logs items generate here -->
+            </div>
+          </div>
+
+          <!-- Zones structural breakdown indicator footer -->
+          <div class="p-5 border-t border-white/8 bg-black/15 shrink-0 space-y-3">
+            <span class="text-[0.55rem] font-extrabold tracking-widest text-white/30 uppercase block select-none">Zone Thermal Health</span>
+            
+            <div class="grid grid-cols-8 gap-2 select-none">
+              <!-- Grid items containing colored squares with transitions -->
+              <div id="zone-circle-0" class="aspect-square bg-[#00FFD4]/15 border border-[#00FFD4]/25 rounded-md flex items-center justify-center p-1 hover:scale-110 active:scale-95 transition-all text-[0.6rem] font-bold text-[#00FFD4]" title="Zone A Unit 1">A1</div>
+              <div id="zone-circle-1" class="aspect-square bg-[#00FFD4]/15 border border-[#00FFD4]/25 rounded-md flex items-center justify-center p-1 hover:scale-110 active:scale-95 transition-all text-[0.6rem] font-bold text-[#00FFD4]" title="Zone A Unit 2">A2</div>
+              <div id="zone-circle-2" class="aspect-square bg-[#00FFD4]/15 border border-[#00FFD4]/25 rounded-md flex items-center justify-center p-1 hover:scale-110 active:scale-95 transition-all text-[0.6rem] font-bold text-[#00FFD4]" title="Zone A Unit 3">A3</div>
+              <div id="zone-circle-3" class="aspect-square bg-[#00FFD4]/15 border border-[#00FFD4]/25 rounded-md flex items-center justify-center p-1 hover:scale-110 active:scale-95 transition-all text-[0.6rem] font-bold text-[#00FFD4]" title="Zone B Unit 1">B1</div>
+              <div id="zone-circle-4" class="aspect-square bg-[#00FFD4]/15 border border-[#00FFD4]/25 rounded-md flex items-center justify-center p-1 hover:scale-110 active:scale-95 transition-all text-[0.6rem] font-bold text-[#00FFD4]" title="Zone B Unit 2">B2</div>
+              <div id="zone-circle-5" class="aspect-square bg-[#00FFD4]/15 border border-[#00FFD4]/25 rounded-md flex items-center justify-center p-1 hover:scale-110 active:scale-95 transition-all text-[0.6rem] font-bold text-[#00FFD4]" title="Zone B Unit 3">B3</div>
+              <div id="zone-circle-6" class="aspect-square bg-[#00FFD4]/15 border border-[#00FFD4]/25 rounded-md flex items-center justify-center p-1 hover:scale-110 active:scale-95 transition-all text-[0.6rem] font-bold text-[#00FFD4]" title="Zone C Unit 1">C1</div>
+              <div id="zone-circle-7" class="aspect-square bg-[#00FFD4]/15 border border-[#00FFD4]/25 rounded-md flex items-center justify-center p-1 hover:scale-110 active:scale-95 transition-all text-[0.6rem] font-bold text-[#00FFD4]" title="Zone C Unit 2">C2</div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+
+    <!-- ================================================================================= -->
+    <!-- CONTINUOUS TIMEOUT RE-VERIFICATION OVERLAY / MODAL -->
+    <!-- ================================================================================= -->
+    <div id="session-modal-overlay" class="fixed inset-0 hidden bg-black/80 backdrop-blur-md z-[500] items-center justify-center">
+      <div class="glass-panel p-8 w-85 max-w-[90vw] text-center border border-[#FFB347]/30 shadow-[0_0_50px_rgba(255,179,71,0.15)] animate-in fade-in zoom-in duration-300">
+        
+        <!-- Timer Warning Warning emoji -->
+        <div class="w-14 h-14 rounded-full bg-[#FFB347]/15 border border-[#FFB347]/40 flex items-center justify-center text-2xl mx-auto mb-4">
+          ⏰
+        </div>
+
+        <h3 class="text-xl font-bold tracking-tight text-white mb-2">Still using this seat?</h3>
+        
+        <p class="text-xs text-white/50 leading-relaxed mb-6">
+          Your reserved time is ending. Confirm you are still at this library workspace to keep your seat, otherwise it will be automatically released.
+        </p>
+
+        <!-- Big countdown output -->
+        <div id="modal-timer-digits" class="text-5xl font-extrabold text-[#FFB347] tracking-tight font-mono mb-6">
+          30
+        </div>
+
+        <div class="space-y-2.5">
+          <button id="modal-confirm-btn" onclick="extendActiveSession()" class="w-full py-3.5 rounded-full text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-[#00FFD4] to-[#00c4a4] text-[#0A0A0F] shadow-[0_0_30px_rgba(0,255,212,0.2)] hover:shadow-[0_0_40px_rgba(0,255,212,0.35)] transition-all cursor-pointer">
+            Still Here &checkmark;
+          </button>
+          
+          <button id="modal-release-btn" onclick="releaseModalSeat()" class="w-full py-3.5 rounded-full text-xs font-bold uppercase tracking-wider bg-[#FF3B5C]/10 hover:bg-[#FF3B5C]/15 text-[#FF3B5C] border border-[#FF3B5C]/20 transition-all cursor-pointer">
+            Release Seat
+          </button>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ================================================================================= -->
+    <!-- GENERAL NOTIFICATION SYSTEM / TOAST -->
+    <!-- ================================================================================= -->
+    <div id="toast-wrapper" class="fixed top-6 right-6 z-[1000] pointer-events-none flex flex-col gap-3">
+      <!-- Toast Card Templates loaded dynamically -->
+    </div>
+
+
+    <!-- ================================================================================= -->
+    <!-- PURE JAVASCRIPT & THREE.JS GRAPHICS CONTROLLER -->
+    <!-- ================================================================================= -->
+    <script>
+      // ==========================================
+      // GLOBAL CONFIGS & DATA DEFINITION
+      // ==========================================
+      const TOTAL_SEATS = 120;
+      const ROW_LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"];
+      
+      const COLOR_AVAILABLE = 0x00FFD4; // Electric Teal
+      const COLOR_RESERVED = 0xFFB347;  // Warm Amber
+      const COLOR_AWAY = 0xFFB347;      // Warm Amber
+      const COLOR_OCCUPIED = 0xFF3B5C;  // Crimson
+      const COLOR_BACKGROUND = 0x050508;
+
+      let seats = [];
+      let selectedSeatId = null;
+      let selectedDuration = 30; // initial default reserve duration in minutes
+      let activeView = "landing";
+      let aiEnabled = true;
+
+      // Activity Feed data records
+      let activityLogs = [
+        { icon: "✓", colorClass: "text-[#00FFD4]", text: "Environment digital twin loaded successfully.", time: "Just Now" },
+        { icon: "◑", colorClass: "text-[#FFB347]", text: "Monitoring schedules initialized on central server.", time: "1m ago" }
+      ];
+
+      // Timer variables
+      let tickInterval = null;
+      let clockTimer = null;
+      let modalSeatId = null;
+      let modalCountdownTimer = null;
+      let modalSecondsRemaining = 30;
+
+      // Heatmap sample values
+      const heatmapValues = [12, 35, 68, 82, 91, 87, 76, 88, 94, 89, 72, 45];
+
+      // ==========================================
+      // THREE.JS WORKSPACE SETUP
+      // ==========================================
+      let renderer, scene, camera, lightsContainer, controls = null;
+      let seatMeshes = []; // tracks individual cushion meshes for updates
+      let deskGroups = []; // references to custom desk groups
+      let allRaycastTargets = []; // tracks all desk parts for high fidelity raycasting
+      let particleSystem;
+      let raycaster, mouse;
+      let hoverTarget = null;
+      let mouseOverCanvas = false;
+
+      // ==========================================
+      // INITIAL DATA INJECTION
+      // ==========================================
+      function initData() {
+        seats = [];
+        // Approximate specified distribution target:
+        // 62% available (~74 seats)
+        // 23% occupied (~28 seats)
+        // 10% reserved (~12 seats)
+        // 5% away (~6 seats)
+        let statuses = [];
+        for (let i = 0; i < 74; i++) statuses.push("available");
+        for (let i = 0; i < 28; i++) statuses.push("occupied");
+        for (let i = 0; i < 12; i++) statuses.push("reserved");
+        for (let i = 0; i < 6; i++) statuses.push("away");
+
+        // Shuffle distributions inside grid randomly
+        for (let i = statuses.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [statuses[i], statuses[j]] = [statuses[j], statuses[i]];
+        }
+
+        for (let i = 0; i < TOTAL_SEATS; i++) {
+          const r = Math.floor(i / 12);
+          const c = i % 12;
+          const label = `${ROW_LETTERS[r]}${c + 1}`;
+          const zone = i < 40 ? "A" : (i < 80 ? "B" : "C");
+          const status = statuses[i] || "available";
+          let timeLeft = 0;
+
+          if (status === "reserved") {
+            timeLeft = Math.floor((30 + Math.random() * 150) * 60); // 30m - 180m in seconds
+          } else if (status === "away") {
+            timeLeft = Math.floor((2 + Math.random() * 18) * 60); // 2m - 20m in seconds
+          }
+
+          seats.push({
+            id: i,
+            label: label,
+            status: status,
+            timeLeft: timeLeft,
+            zone: zone,
+            row: r,
+            col: c
+          });
+        }
+      }
+
+      // ==========================================
+      // VIEW ROUTING CONTROLLER
+      // ==========================================
+      function showView(viewName) {
+        activeView = viewName;
+
+        // Reset display container class styles
+        document.querySelectorAll(".view-container").forEach(el => {
+          el.classList.remove("active");
+        });
+
+        const activeDiv = document.getElementById("view-" + viewName);
+        if (activeDiv) {
+          activeDiv.classList.add("active");
+        }
+
+        // ThreeJS routing activations
+        if (viewName === 'library') {
+          setTimeout(() => {
+            initThreeJS('booking-canvas-container');
+          }, 100);
+        } else if (viewName === 'landing') {
+          setTimeout(() => {
+            initThreeJS('landing-canvas-container');
+          }, 100);
+        }
+
+        // Command Center specific loaders
+        if (viewName === 'dashboard') {
+          updateDashKPIs();
+          buildHeatmap();
+          buildAIBars();
+          renderDashFeed();
+        }
+
+        // Trigger Lucide parsing refresh
+        if (typeof lucide !== 'undefined') {
+          lucide.createIcons();
+        }
+      }
+
+      // ==========================================
+      // TOAST NOTIFICATIONS SERVICE
+      // ==========================================
+      function showToast(title, text) {
+        const wrapper = document.getElementById("toast-wrapper");
+        if (!wrapper) return;
+
+        const toast = document.createElement("div");
+        toast.className = "glass-panel p-4 w-70 pointer-events-auto border border-[#00FFD4]/25 shadow-2xl flex flex-col gap-1 inline-block shrink-0 transform translate-x-120 opacity-0 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]";
+        toast.style.background = "rgba(10, 10, 15, 0.98)";
+        
+        toast.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-[#00FFD4] uppercase tracking-wider">${title}</span>
+            <button onclick="this.parentElement.parentElement.remove()" class="text-white/30 hover:text-white text-xs cursor-pointer select-none">&times;</button>
+          </div>
+          <p class="text-[0.75rem] text-white/60 leading-relaxed">${text}</p>
+        `;
+
+        wrapper.appendChild(toast);
+
+        // Animation Entrance
+        setTimeout(() => {
+          toast.classList.remove("translate-x-120", "opacity-0");
+        }, 50);
+
+        // Automatic Exit Cleanup
+        setTimeout(() => {
+          toast.classList.add("translate-x-120", "opacity-0");
+          setTimeout(() => {
+            toast.remove();
+          }, 500);
+        }, 4000);
+      }
+
+      // ==========================================
+      // THREE.JS CORE ENGINE
+      // ==========================================
+      function getStatusColor(status) {
+        if (status === "available") return COLOR_AVAILABLE;
+        if (status === "reserved") return COLOR_RESERVED;
+        if (status === "away") return COLOR_AWAY;
+        if (status === "occupied") return COLOR_OCCUPIED;
+        return COLOR_AVAILABLE;
+      }
+
+      // Camera transitions
+      let transitionTargetIdx = null;
+      let transitionStartTime = 0;
+      const transitionDuration = 1000; // ms
+      const startCamPos = new THREE.Vector3();
+      const endCamPos = new THREE.Vector3();
+      const startControlsTarget = new THREE.Vector3();
+      const endControlsTarget = new THREE.Vector3();
+
+      function focusCameraOnSeat(seatId) {
+        if (!controls || !camera) return;
+        const group = deskGroups[seatId];
+        if (!group) return;
+
+        startCamPos.copy(camera.position);
+        startControlsTarget.copy(controls.target);
+
+        // Position camera to look closely at the desk
+        endControlsTarget.set(group.position.x, 0.6, group.position.z + 0.3);
+        endCamPos.set(group.position.x, 4.5, group.position.z + 5.5);
+
+        transitionStartTime = performance.now();
+        transitionTargetIdx = seatId;
+      }
+
+      function initThreeJS(containerId) {
+        const container = document.getElementById(containerId);
+        if (!container) return;
+
+        // Clean previous instances to save cycles
+        container.innerHTML = "";
+        seatMeshes = [];
+        deskGroups = [];
+        allRaycastTargets = [];
+
+        const width = container.clientWidth;
+        const height = container.clientHeight;
+
+        // Scene
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(COLOR_BACKGROUND);
+        scene.fog = new THREE.Fog(COLOR_BACKGROUND, 15, 55);
+
+        // Camera
+        camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
+        camera.position.set(0, 15, 23);
+        camera.lookAt(0, 0, 0);
+
+        // Renderer
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(width, height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        // OrbitControls (Active only on live booking twin canvas)
+        if (containerId === 'booking-canvas-container') {
+          controls = new THREE.OrbitControls(camera, renderer.domElement);
+          controls.enableDamping = true;
+          controls.dampingFactor = 0.05;
+          controls.maxPolarAngle = Math.PI / 2 - 0.05; // Stay above ground
+          controls.minDistance = 3;
+          controls.maxDistance = 45;
+          controls.target.set(0, 0.5, 0);
+        } else {
+          controls = null;
+        }
+
+        // Lighting Hierarchy
+        const ambientLight = new THREE.AmbientLight(0x0e1528, 4.0);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 2.0);
+        dirLight.position.set(15, 30, 8);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.bias = -0.0005;
+        scene.add(dirLight);
+
+        // Studio Blue & Amber side fill lights for incredible metallic/glowing look
+        const blueLight = new THREE.DirectionalLight(0x00aaff, 1.0);
+        blueLight.position.set(-20, 10, -10);
+        scene.add(blueLight);
+
+        const amberLight = new THREE.DirectionalLight(0xffaa44, 0.8);
+        amberLight.position.set(20, 5, 15);
+        scene.add(amberLight);
+
+        // Floor modeling
+        const floorGeo = new THREE.PlaneGeometry(70, 50);
+        const floorMat = new THREE.MeshStandardMaterial({
+          color: 0x08080f,
+          roughness: 0.85,
+          metalness: 0.3
+        });
+        const floor = new THREE.Mesh(floorGeo, floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.receiveShadow = true;
+        scene.add(floor);
+
+        // Floor matrix Grid helper decoration
+        const gridHelper = new THREE.GridHelper(70, 35, 0x141424, 0x141424);
+        gridHelper.position.y = 0.01;
+        scene.add(gridHelper);
+
+        // Glass partition accent walls
+        const wallGeo = new THREE.BoxGeometry(0.2, 5, 45);
+        const wallMat = new THREE.MeshStandardMaterial({
+          color: 0x00FFD4,
+          transparent: true,
+          opacity: 0.12,
+          metalness: 0.95,
+          roughness: 0.05
+        });
+        
+        const leftWall = new THREE.Mesh(wallGeo, wallMat);
+        leftWall.position.set(-24, 2.5, 0);
+        scene.add(leftWall);
+
+        const rightWall = new THREE.Mesh(wallGeo, wallMat);
+        rightWall.position.set(24, 2.5, 0);
+        scene.add(rightWall);
+
+        // Particle space system
+        const particleCount = 450;
+        const particleGeo = new THREE.BufferGeometry();
+        const positions = new Float32Array(particleCount * 3);
+
+        for (let i = 0; i < particleCount * 3; i += 3) {
+          positions[i] = (Math.random() - 0.5) * 65;
+          positions[i + 1] = Math.random() * 15;
+          positions[i + 2] = (Math.random() - 0.5) * 45;
+        }
+
+        particleGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const particleMat = new THREE.PointsMaterial({
+          color: 0x00FFD4,
+          size: 0.045,
+          transparent: true,
+          opacity: 0.35
+        });
+        particleSystem = new THREE.Points(particleGeo, particleMat);
+        scene.add(particleSystem);
+
+        // Build desks and seat layout meshes
+        build3DGrid();
+
+        // Raycasting interface setups
+        raycaster = new THREE.Raycaster();
+        mouse = new THREE.Vector2();
+
+        container.addEventListener('mousemove', onCanvasMouseMove);
+        container.addEventListener('click', onCanvasClick);
+        container.addEventListener('mouseleave', () => {
+          mouseOverCanvas = false;
+          hideTooltip();
+        });
+        container.addEventListener('mouseenter', () => {
+          mouseOverCanvas = true;
+        });
+
+        // Window resize event handling
+        window.removeEventListener('resize', resizeCanvas);
+        window.addEventListener('resize', resizeCanvas);
+
+        // Graphics loops
+        animate(0);
+      }
+
+      function resizeCanvas() {
+        if (!renderer || !camera) return;
+        const activeContainer = document.getElementById(
+          activeView === "library" ? "booking-canvas-container" : "landing-canvas-container"
+        );
+        if (!activeContainer) return;
+
+        const w = activeContainer.clientWidth;
+        const h = activeContainer.clientHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      }
+
+      function build3DGrid() {
+        // Shared geometries for maximum rendering efficiency and model detail
+        const desktopGeo = new THREE.BoxGeometry(1.5, 0.07, 0.9);
+        const cushionGeo = new THREE.BoxGeometry(0.8, 0.07, 0.7);
+        const backrestGeo = new THREE.BoxGeometry(0.8, 0.65, 0.07);
+        const monitorStandGeo = new THREE.BoxGeometry(0.12, 0.32, 0.03);
+        const monitorGeo = new THREE.BoxGeometry(1.1, 0.55, 0.04);
+        const monitorScreenGeo = new THREE.PlaneGeometry(1.04, 0.49);
+        const beaconGeo = new THREE.SphereGeometry(0.06, 16, 16);
+        const floorRingGeo = new THREE.RingGeometry(0.75, 0.82, 32);
+
+        seats.forEach((seat) => {
+          const group = new THREE.Group();
+          group.name = `seat-${seat.id}`;
+          group.userData = { seatIdx: seat.id };
+
+          // Center coordinate layout values mapped out clearly
+          const colX = (seat.col - 5.5) * 2.3;
+          let rowZ = (seat.row - 4.5) * 2.1;
+          if (seat.row >= 5) {
+            rowZ += 1.0; // Clear visible pathway core spacing partition
+          }
+
+          group.position.set(colX, 0, rowZ);
+
+          const statusColorVal = getStatusColor(seat.status);
+          const isAvail = seat.status === "available";
+
+          // 1. Sleek metallic desktop structure
+          const desktopMat = new THREE.MeshStandardMaterial({
+            color: 0x181826,
+            roughness: 0.35,
+            metalness: 0.8
+          });
+          const desktop = new THREE.Mesh(desktopGeo, desktopMat);
+          desktop.position.set(0, 0.6, 0);
+          desktop.castShadow = true;
+          desktop.receiveShadow = true;
+          desktop.userData = { seatIdx: seat.id };
+          group.add(desktop);
+          allRaycastTargets.push(desktop);
+
+          // Slim metallic sleek table leg beams
+          const legGeo = new THREE.BoxGeometry(0.06, 0.57, 0.06);
+          const legMat = new THREE.MeshStandardMaterial({ color: 0x050508, roughness: 0.9, metalness: 0.5 });
+          const legXOffsets = [-0.68, 0.68];
+          const legZOffsets = [-0.38, 0.38];
+          legXOffsets.forEach(lx => {
+            legZOffsets.forEach(lz => {
+              const leg = new THREE.Mesh(legGeo, legMat);
+              leg.position.set(lx, 0.285, lz);
+              leg.castShadow = true;
+              leg.userData = { seatIdx: seat.id };
+              group.add(leg);
+              allRaycastTargets.push(leg);
+            });
+          });
+
+          // 2. High-Tech Computer Monitor Assembly
+          // Base & stand stem
+          const baseMat = new THREE.MeshStandardMaterial({ color: 0x222230, roughness: 0.4, metalness: 0.9 });
+          const monitorStand = new THREE.Mesh(monitorStandGeo, baseMat);
+          monitorStand.position.set(0, 0.76, -0.3);
+          monitorStand.userData = { seatIdx: seat.id };
+          group.add(monitorStand);
+          allRaycastTargets.push(monitorStand);
+
+          const monitorBody = new THREE.Mesh(monitorGeo, baseMat);
+          monitorBody.position.set(0, 1.0, -0.3);
+          monitorBody.userData = { seatIdx: seat.id };
+          group.add(monitorBody);
+          allRaycastTargets.push(monitorBody);
+
+          // Glowing display screen face representing smart terminal
+          const monitorScreenMat = new THREE.MeshStandardMaterial({
+            color: statusColorVal,
+            emissive: statusColorVal,
+            emissiveIntensity: isAvail ? 0.3 : 0.1,
+            roughness: 0.1,
+            metalness: 0.95
+          });
+          const monitorScreen = new THREE.Mesh(monitorScreenGeo, monitorScreenMat);
+          monitorScreen.name = `screen-${seat.id}`;
+          monitorScreen.position.set(0, 1.0, -0.27); // forward from computer casing
+          monitorScreen.userData = { seatIdx: seat.id };
+          group.add(monitorScreen);
+          allRaycastTargets.push(monitorScreen);
+
+          // 3. Ergonomic Study Desk Task Chair Model
+          // Chair cushion
+          const cushionMat = new THREE.MeshStandardMaterial({
+            color: statusColorVal,
+            roughness: 0.5,
+            metalness: 0.35
+          });
+          const cushion = new THREE.Mesh(cushionGeo, cushionMat);
+          cushion.name = `cushion-${seat.id}`;
+          cushion.position.set(0, 0.36, 0.38); // pulled back elegantly
+          cushion.castShadow = true;
+          cushion.userData = { seatIdx: seat.id };
+          group.add(cushion);
+          seatMeshes[seat.id] = cushion; // references index cushion specifically
+          allRaycastTargets.push(cushion);
+
+          // Chair Backrest mesh
+          const backrest = new THREE.Mesh(backrestGeo, cushionMat);
+          backrest.name = `backrest-${seat.id}`;
+          backrest.position.set(0, 0.75, 0.7); // supported behind cushion
+          backrest.rotation.x = 0.08; // slightly leaned comfortable angle
+          backrest.castShadow = true;
+          backrest.userData = { seatIdx: seat.id };
+          group.add(backrest);
+          allRaycastTargets.push(backrest);
+
+          // Chair mechanical ground stand base tube
+          const chairBaseGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.36, 8);
+          const stem = new THREE.Mesh(chairBaseGeo, baseMat);
+          stem.position.set(0, 0.18, 0.38);
+          stem.castShadow = true;
+          stem.userData = { seatIdx: seat.id };
+          group.add(stem);
+          allRaycastTargets.push(stem);
+
+          // 4. Subtle glowing halo ring on the floor around the desk
+          const floorRingMat = new THREE.MeshBasicMaterial({
+            color: statusColorVal,
+            transparent: true,
+            opacity: isAvail ? 0.28 : 0.08,
+            side: THREE.DoubleSide
+          });
+          const floorRing = new THREE.Mesh(floorRingGeo, floorRingMat);
+          floorRing.name = `ring-${seat.id}`;
+          floorRing.position.set(0, 0.02, 0.2); // flat against ground index height
+          floorRing.rotation.x = -Math.PI / 2;
+          floorRing.userData = { seatIdx: seat.id };
+          group.add(floorRing);
+          allRaycastTargets.push(floorRing);
+
+          // 5. IoT micro beacon sphere blinking dome
+          const beaconMat = new THREE.MeshStandardMaterial({
+            color: statusColorVal,
+            emissive: statusColorVal,
+            emissiveIntensity: isAvail ? 0.7 : 0.2
+          });
+          const beacon = new THREE.Mesh(beaconGeo, beaconMat);
+          beacon.name = `beacon-${seat.id}`;
+          beacon.position.set(0.6, 0.65, -0.3); // seated neatly on top desktop corner
+          beacon.userData = { seatIdx: seat.id };
+          group.add(beacon);
+          allRaycastTargets.push(beacon);
+
+          // 6. Direct glow localized small point light
+          const intensity = isAvail ? 0.6 : 0.15;
+          const seatLight = new THREE.PointLight(statusColorVal, intensity, 2.5);
+          seatLight.position.set(0, 0.45, 0.38);
+          seatLight.name = "seatLight";
+          group.add(seatLight);
+
+          // Save references globally
+          deskGroups[seat.id] = group;
+          scene.add(group);
+        });
+      }
+
+      function updateSeatMesh(seatId) {
+        const seat = seats[seatId];
+        const group = deskGroups[seatId];
+        if (!seat || !group) return;
+
+        const newColor = getStatusColor(seat.status);
+        const isAvail = seat.status === "available";
+
+        // 1. Update cushion color
+        const cushion = group.getObjectByName(`cushion-${seatId}`);
+        if (cushion && cushion.material) {
+          cushion.material.color.setHex(newColor);
+        }
+
+        // 2. Update backrest color
+        const backrest = group.getObjectByName(`backrest-${seatId}`);
+        if (backrest && backrest.material) {
+          backrest.material.color.setHex(newColor);
+        }
+
+        // 3. Update monitor glowing screen emissive
+        const screen = group.getObjectByName(`screen-${seatId}`);
+        if (screen && screen.material) {
+          screen.material.color.setHex(newColor);
+          screen.material.emissive.setHex(newColor);
+          screen.material.emissiveIntensity = isAvail ? 0.3 : 0.1;
+        }
+
+        // 4. Update floor ring glow opacity and color
+        const ring = group.getObjectByName(`ring-${seatId}`);
+        if (ring && ring.material) {
+          ring.material.color.setHex(newColor);
+          ring.material.opacity = isAvail ? 0.28 : 0.08;
+        }
+
+        // 5. Update IoT micro beacon glow
+        const beacon = group.getObjectByName(`beacon-${seatId}`);
+        if (beacon && beacon.material) {
+          beacon.material.color.setHex(newColor);
+          beacon.material.emissive.setHex(newColor);
+          beacon.material.emissiveIntensity = isAvail ? 0.7 : 0.2;
+        }
+
+        // 6. Update local Pointlight intensity config
+        const light = group.getObjectByName("seatLight");
+        if (light) {
+          light.color.setHex(newColor);
+          light.intensity = isAvail ? 0.6 : 0.15;
+        }
+      }
+
+      // ==========================================
+      // ANIMATION CONTROLLER (Damping navigation)
+      // ==========================================
+      function animate(time) {
+        if (!renderer || !scene || !camera) return;
+
+        requestAnimationFrame(animate);
+
+        const t = time * 0.001; // convert to seconds
+        
+        // Eased Camera transitions handling
+        if (transitionTargetIdx !== null) {
+          const elapsed = performance.now() - transitionStartTime;
+          const progress = Math.min(elapsed / transitionDuration, 1);
+          
+          // SmootheaseInOut easing
+          const ease = progress < 0.5 
+            ? 4 * progress * progress * progress 
+            : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+
+          camera.position.lerpVectors(startCamPos, endCamPos, ease);
+          if (controls) {
+            controls.target.lerpVectors(startControlsTarget, endControlsTarget, ease);
+          } else {
+            camera.lookAt(0, 0, 0);
+          }
+
+          if (progress >= 1) {
+            transitionTargetIdx = null;
+          }
+        }
+
+        if (controls) {
+          // If controls exist (Library workspace page), let OrbitControls handle coordinates
+          controls.update();
+        } else {
+          // Beautiful automated cinematic slow spinning flyover for Landing & dashboard canvas backgrounds
+          if (transitionTargetIdx === null) {
+            camera.position.x = Math.sin(t * 0.04) * 16;
+            camera.position.y = 11 + Math.sin(t * 0.05) * 2;
+            camera.position.z = 22 + Math.cos(t * 0.04) * 3;
+            camera.lookAt(0, 1.0, 0);
+          }
+        }
+
+        // Particle floating points drifting velocity
+        if (particleSystem) {
+          const positions = particleSystem.geometry.attributes.position.array;
+          for (let i = 1; i < positions.length; i += 3) {
+            positions[i] -= 0.012; // slow fall down
+            if (positions[i] < 0) {
+              positions[i] = 15; // wrap up to sky ceiling
+            }
+          }
+          particleSystem.geometry.attributes.position.needsUpdate = true;
+          particleSystem.rotation.y += 0.0006;
+        }
+
+        // Real-time subtle pulsing of Available (Active Teal) beacons and screen intensities
+        seats.forEach((seat) => {
+          if (seat.status === "available") {
+            const group = deskGroups[seat.id];
+            if (group) {
+              const beacon = group.getObjectByName(`beacon-${seat.id}`);
+              const screen = group.getObjectByName(`screen-${seat.id}`);
+              const pulseIntensity = 0.5 + Math.sin(t * 2.8 + seat.id * 0.45) * 0.25;
+
+              if (beacon && beacon.material) {
+                beacon.material.emissiveIntensity = pulseIntensity;
+              }
+              if (screen && screen.material) {
+                screen.material.emissiveIntensity = 0.2 + pulseIntensity * 0.15;
+              }
+            }
+          }
+        });
+
+        renderer.render(scene, camera);
+      }
+
+      // ==========================================
+      // RAYCASTING EVENT TRIGGERS
+      // ==========================================
+      function onCanvasMouseMove(event) {
+        if (!renderer || activeView !== "library") return;
+
+        const bounds = renderer.domElement.getBoundingClientRect();
+        mouse.x = ((event.clientX - bounds.left) / bounds.width) * 2 - 1;
+        mouse.y = -((event.clientY - bounds.top) / bounds.height) * 2 + 1;
+
+        raycaster.setFromCamera(mouse, camera);
+        
+        // Target ALL custom sub-elements in active library grid mesh positions
+        const intersects = raycaster.intersectObjects(allRaycastTargets.filter(Boolean));
+
+        if (intersects.length > 0) {
+          const hitMesh = intersects[0].object;
+          const seatIdx = hitMesh.userData.seatIdx;
+          const seat = seats[seatIdx];
+
+          if (seat) {
+            document.body.style.cursor = "pointer";
+            showTooltip(event, `${seat.label} &middot; ${seat.status.toUpperCase()}`);
+            
+            // Render smooth hover scaling animations on the chair mesh specifically
+            const group = deskGroups[seatIdx];
+            if (group) {
+              const seatCushionObj = group.getObjectByName(`cushion-${seatIdx}`);
+              const seatBackrestObj = group.getObjectByName(`backrest-${seatIdx}`);
+              
+              if (hoverTarget && hoverTarget.id !== seatIdx) {
+                // Clear old scales
+                const oldGroup = deskGroups[hoverTarget.id];
+                if (oldGroup) {
+                  const oc = oldGroup.getObjectByName(`cushion-${hoverTarget.id}`);
+                  const ob = oldGroup.getObjectByName(`backrest-${hoverTarget.id}`);
+                  if (oc) oc.scale.set(1.0, 1.0, 1.0);
+                  if (ob) ob.scale.set(1.0, 1.0, 1.0);
+                }
+              }
+              
+              if (seatCushionObj) seatCushionObj.scale.set(1.06, 1.12, 1.06);
+              if (seatBackrestObj) seatBackrestObj.scale.set(1.06, 1.06, 1.06);
+              
+              hoverTarget = { id: seatIdx };
+            }
+            return;
+          }
+        }
+
+        // Clean hover triggers if mouse leaves
+        if (hoverTarget) {
+          const oldGroup = deskGroups[hoverTarget.id];
+          if (oldGroup) {
+            const oc = oldGroup.getObjectByName(`cushion-${hoverTarget.id}`);
+            const ob = oldGroup.getObjectByName(`backrest-${hoverTarget.id}`);
+            if (oc) oc.scale.set(1.0, 1.0, 1.0);
+            if (ob) ob.scale.set(1.0, 1.0, 1.0);
+          }
+          hoverTarget = null;
+        }
+        document.body.style.cursor = "default";
+        hideTooltip();
+      }
+
+      function onCanvasClick(event) {
+        if (!renderer || activeView !== "library") return;
+
+        const bounds = renderer.domElement.getBoundingClientRect();
+        mouse.x = ((event.clientX - bounds.left) / bounds.width) * 2 - 1;
+        mouse.y = -((event.clientY - bounds.top) / bounds.height) * 2 + 1;
+
+        raycaster.setFromCamera(mouse, camera);
+        const intersects = raycaster.intersectObjects(allRaycastTargets.filter(Boolean), true);
+
+        if (intersects.length > 0) {
+          const hitMesh = intersects[0].object;
+          if (hitMesh.userData && typeof hitMesh.userData.seatIdx === 'number') {
+            selectSeat(hitMesh.userData.seatIdx);
+            return;
+          }
+        }
+      }
+
+      function showTooltip(event, htmlContent) {
+        const tooltip = document.getElementById("three-tooltip");
+        if (!tooltip) return;
+
+        tooltip.innerHTML = htmlContent;
+        tooltip.style.display = "block";
+        
+        const canvasBounds = renderer.domElement.getBoundingClientRect();
+        const leftPos = event.clientX - canvasBounds.left + 15;
+        const topPos = event.clientY - canvasBounds.top - 25;
+
+        tooltip.style.left = `${leftPos}px`;
+        tooltip.style.top = `${topPos}px`;
+      }
+
+      function hideTooltip() {
+        const tooltip = document.getElementById("three-tooltip");
+        if (tooltip) {
+          tooltip.style.display = "none";
+        }
+      }
+
+      // ==========================================
+      // SELECTION ACTIONS & TELEMETRY CONTROL
+      // ==========================================
+      let libraryViewMode = "3d";
+      let selectedZoneFilter = "ALL";
+      let searchKeyword = "";
+
+      function setLibraryViewMode(mode) {
+        libraryViewMode = mode;
+        const btn3d = document.getElementById("toggle-view-3d");
+        const btn2d = document.getElementById("toggle-view-2d");
+        const plan2d = document.getElementById("booking-2d-plan");
+
+        if (mode === "3d") {
+          btn3d.className = "px-5 py-2 rounded-full text-[0.675rem] font-bold uppercase tracking-wider transition-all cursor-pointer bg-[#00FFD4] text-[#0A0A0F] shadow-[0_0_15px_rgba(0,255,212,0.3)]";
+          btn2d.className = "px-5 py-2 rounded-full text-[0.675rem] font-bold uppercase tracking-wider text-white/50 hover:text-white transition-all cursor-pointer";
+          
+          if (plan2d) plan2d.classList.add("hidden");
+          setTimeout(() => {
+            resizeCanvas();
+          }, 100);
+        } else {
+          btn3d.className = "px-5 py-2 rounded-full text-[0.675rem] font-bold uppercase tracking-wider text-white/50 hover:text-white transition-all cursor-pointer";
+          btn2d.className = "px-5 py-2 rounded-full text-[0.675rem] font-bold uppercase tracking-wider transition-all cursor-pointer bg-[#00FFD4] text-[#0A0A0F] shadow-[0_0_15px_rgba(0,255,212,0.3)]";
+          
+          if (plan2d) plan2d.classList.remove("hidden");
+          render2DGrid();
+        }
+      }
+
+      function filter2DZone(zone) {
+        selectedZoneFilter = zone;
+        document.querySelectorAll(".zone-filter-btn").forEach(btn => {
+          btn.className = "zone-filter-btn px-4 py-1.5 rounded-lg text-[0.65rem] font-bold uppercase tracking-wider text-white/40 hover:text-white transition-all cursor-pointer";
+        });
+        const activeBtn = document.getElementById(`zone-btn-${zone}`);
+        if (activeBtn) {
+          activeBtn.className = "zone-filter-btn px-4 py-1.5 rounded-lg text-[0.65rem] font-bold uppercase tracking-wider bg-[#00FFD4]/10 text-[#00FFD4] transition-all cursor-pointer";
+        }
+        render2DGrid();
+      }
+
+      function searchSeats(keyword) {
+        searchKeyword = keyword.trim().toUpperCase();
+        render2DGrid();
+      }
+
+      function render2DGrid() {
+        const grid = document.getElementById("booking-2d-grid");
+        if (!grid) return;
+
+        grid.innerHTML = seats.map(seat => {
+          // Filtered by zone
+          if (selectedZoneFilter !== "ALL" && seat.zone !== selectedZoneFilter) {
+            return `
+              <div class="h-14 rounded-xl border border-dashed border-white/5 bg-transparent opacity-20 flex items-center justify-center text-[0.65rem] font-semibold text-white/20 font-mono">
+                ${seat.label}
+              </div>
+            `;
+          }
+
+          // Filtered by search keyword
+          if (searchKeyword && !seat.label.includes(searchKeyword)) {
+            return `
+              <div class="h-14 rounded-xl border border-white/3 bg-white/1 opacity-10 flex items-center justify-center text-[0.65rem] font-semibold text-white/20 font-mono">
+                ${seat.label}
+              </div>
+            `;
+          }
+
+          let styleClasses = "bg-[#00FFD4]/10 border-[#00FFD4]/25 text-[#00FFD4] hover:bg-[#00FFD4]/20 hover:border-[#00FFD4]/40";
+          let dotColor = "bg-[#00FFD4]";
+          if (seat.status === "occupied") {
+            styleClasses = "bg-[#FF3B5C]/10 border-[#FF3B5C]/25 text-[#FF3B5C] hover:bg-[#FF3B5C]/20 hover:border-[#FF3B5C]/40";
+            dotColor = "bg-[#FF3B5C]";
+          } else if (seat.status === "reserved" || seat.status === "away") {
+            styleClasses = "bg-[#FFB347]/10 border-[#FFB347]/25 text-[#FFB347] hover:bg-[#FFB347]/20 hover:border-[#FFB347]/40";
+            dotColor = "bg-[#FFB347]";
+          }
+
+          const isSelected = selectedSeatId === seat.id;
+          const activeRing = isSelected ? "ring-2 ring-[#00FFD4] ring-offset-2 ring-offset-[#0A0A0F]" : "";
+
+          return `
+            <button onclick="select2DSeat(${seat.id})" 
+                 class="h-14 rounded-xl flex flex-col items-center justify-center gap-1 border text-[0.75rem] font-bold font-mono transition-all transform hover:scale-[1.04] active:scale-95 cursor-pointer ${styleClasses} ${activeRing}"
+                 title="${seat.label} · Status: ${seat.status.toUpperCase()}">
+              <span class="leading-none text-white text-[0.8rem]">${seat.label}</span>
+              <div class="flex items-center gap-1 leading-none">
+                <span class="w-1.5 h-1.5 rounded-full ${dotColor}"></span>
+                <span class="text-[0.55rem] text-white/50 lowercase font-medium tracking-normal">${seat.status.slice(0, 4)}</span>
+              </div>
+            </button>
+          `;
+        }).join("");
+      }
+
+      function select2DSeat(seatId) {
+        selectSeat(seatId);
+        render2DGrid();
+      }
+
+      function selectSeat(seatId) {
+        selectedSeatId = seatId;
+        const seat = seats[seatId];
+        if (!seat) return;
+
+        // Visual selections highlighting effect
+        const labelEl = document.getElementById("sidebar-seat-label");
+        const badgeEl = document.getElementById("sidebar-seat-status-badge");
+        const detailsEl = document.getElementById("sidebar-seat-details");
+
+        // camera focus transition triggers smoothly
+        focusCameraOnSeat(seatId);
+
+        labelEl.innerText = `Desk ${seat.label}`;
+        badgeEl.innerText = seat.status;
+        badgeEl.className = "px-3 py-1 rounded-full text-[0.6rem] font-bold uppercase tracking-wider border transition-all duration-300";
+
+        // Style the active item badges individually
+        if (seat.status === 'available') {
+          badgeEl.classList.add("bg-[#00FFD4]/10", "border-[#00FFD4]/25", "text-[#00FFD4]");
+        } else if (seat.status === 'occupied') {
+          badgeEl.classList.add("bg-[#FF3B5C]/10", "border-[#FF3B5C]/25", "text-[#FF3B5C]");
+        } else {
+          badgeEl.classList.add("bg-[#FFB347]/10", "border-[#FFB347]/25", "text-[#FFB347]");
+        }
+
+        detailsEl.innerHTML = `Floor 2 &middot; Zone ${seat.zone} &middot; Row ${ROW_LETTERS[seat.row]}`;
+
+        // Configure state blocks show/hide
+        const timerBlock = document.getElementById("sidebar-away-timer");
+        const pickerBlock = document.getElementById("sidebar-duration-picker");
+        const primaryBtn = document.getElementById("sidebar-primary-btn");
+        const releaseBtn = document.getElementById("sidebar-release-btn");
+
+        // Start from base generic disabled state
+        timerBlock.classList.add("hidden");
+        pickerBlock.classList.add("hidden");
+        primaryBtn.classList.remove("cursor-not-allowed");
+        primaryBtn.disabled = false;
+        primaryBtn.className = "w-full py-4 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ";
+
+        if (seat.status === "available") {
+          pickerBlock.classList.remove("hidden");
+          primaryBtn.innerText = "⊙ Reserve Seat";
+          primaryBtn.classList.add("bg-gradient-to-r", "from-[#00FFD4]", "to-[#00c4a4]", "text-[#0A0A0F]", "shadow-[0_0_30px_rgba(0,255,179,0.2)]");
+          
+          releaseBtn.classList.add("hidden");
+          resetDurationPills();
+        } 
+        else if (seat.status === "reserved") {
+          timerBlock.classList.remove("hidden");
+          updateTimerDisplay(seat.timeLeft);
+          primaryBtn.innerText = "✓ Check-in via QR";
+          primaryBtn.classList.add("bg-gradient-to-r", "from-[#00FFD4]", "to-[#00c4a4]", "text-[#0A0A0F]");
+          
+          releaseBtn.classList.remove("hidden");
+        } 
+        else if (seat.status === "occupied") {
+          primaryBtn.innerText = "● Seat Occupied";
+          primaryBtn.disabled = true;
+          primaryBtn.classList.add("bg-white/5", "border", "border-white/6", "text-white/30", "cursor-not-allowed");
+          
+          releaseBtn.classList.remove("hidden");
+        } 
+        else if (seat.status === "away") {
+          timerBlock.classList.remove("hidden");
+          updateTimerDisplay(seat.timeLeft);
+          primaryBtn.innerText = "◑ Seat Away Mode";
+          primaryBtn.classList.add("bg-[#FFB347]/10", "border", "border-[#FFB347]/20", "text-[#FFB347]");
+          
+          releaseBtn.classList.remove("hidden");
+        }
+
+        // Sync layout grid ring updates
+        if (libraryViewMode === "2d") {
+          render2DGrid();
+        }
+      }
+
+      function resetDurationPills() {
+        document.querySelectorAll(".duration-pill").forEach((pill, idx) => {
+          pill.className = "duration-pill px-3 py-2.5 rounded-full text-xs font-bold text-white/50 bg-white/2 border border-white/6 hover:text-white hover:border-[#00FFD4]/20 transition-all cursor-pointer";
+          if (idx === 0) {
+            // Apply default selection
+            pill.className = "duration-pill px-3 py-2.5 rounded-full text-xs font-bold text-[#00FFD4] border border-[#00FFD4]/25 bg-[#00FFD4]/10 transition-all cursor-pointer";
+            selectedDuration = 30;
+          }
+        });
+      }
+
+      function setReservationDuration(mins, buttonEl) {
+        selectedDuration = mins;
+        document.querySelectorAll(".duration-pill").forEach(pill => {
+          pill.className = "duration-pill px-3 py-2.5 rounded-full text-xs font-bold text-white/50 bg-white/2 border border-white/6 hover:text-white hover:border-[#00FFD4]/20 transition-all cursor-pointer";
+        });
+        buttonEl.className = "duration-pill px-3 py-2.5 rounded-full text-xs font-bold text-[#00FFD4] border border-[#00FFD4]/25 bg-[#00FFD4]/10 transition-all cursor-pointer";
+      }
+
+      // Main CTA button inside sidebar
+      document.getElementById("sidebar-primary-btn").addEventListener("click", () => {
+        if (selectedSeatId === null) return;
+        const seat = seats[selectedSeatId];
+        if (!seat) return;
+
+        if (seat.status === "available") {
+          // Perform reservation
+          seat.status = "reserved";
+          seat.timeLeft = selectedDuration * 60; // to seconds
+          updateSeatMesh(selectedSeatId);
+          selectSeat(selectedSeatId);
+          
+          prependFeedLog("✓", "text-[#00FFD4]", `Seat ${seat.label} reserved for ${selectedDuration} mins.`);
+          showToast("Seat Reserved", `Desk ${seat.label} is on hold. Scanning the desk QR connects instantly.`);
+          
+          recalculateAggregates();
+        } 
+        else if (seat.status === "reserved" || seat.status === "away") {
+          // Perform desk login check-in
+          seat.status = "occupied";
+          seat.timeLeft = 0;
+          updateSeatMesh(selectedSeatId);
+          selectSeat(selectedSeatId);
+          
+          prependFeedLog("✓", "text-[#00FFD4]", `Seat ${seat.label} checked in successfully via QR.`);
+          showToast("Workspace Active", `You are checked into desk ${seat.label}. Enjoy your study session!`);
+          
+          recalculateAggregates();
+        }
+      });
+
+      // Release button inside sidebar
+      document.getElementById("sidebar-release-btn").addEventListener("click", () => {
+        if (selectedSeatId === null) return;
+        const seat = seats[selectedSeatId];
+        if (!seat) return;
+
+        seat.status = "available";
+        seat.timeLeft = 0;
+        updateSeatMesh(selectedSeatId);
+        
+        // Reset sidebar state
+        selectedSeatId = null;
+        document.getElementById("sidebar-seat-label").innerText = "Select a seat";
+        document.getElementById("sidebar-seat-status-badge").innerText = "No Selection";
+        document.getElementById("sidebar-seat-status-badge").className = "px-3 py-1 rounded-full text-[0.6rem] font-bold uppercase tracking-wider border border-white/10 text-white/40 bg-white/2";
+        document.getElementById("sidebar-seat-details").innerText = "Select a computer terminal/desk from the 3D twin grid to book, check in, or release.";
+        
+        document.getElementById("sidebar-away-timer").classList.add("hidden");
+        document.getElementById("sidebar-duration-picker").classList.add("hidden");
+        
+        const primaryBtn = document.getElementById("sidebar-primary-btn");
+        primaryBtn.disabled = true;
+        primaryBtn.innerText = "Select a Seat";
+        primaryBtn.className = "w-full py-4 rounded-xl text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/6 text-white/30 cursor-not-allowed transition-all";
+        
+        document.getElementById("sidebar-release-btn").classList.add("hidden");
+
+        prependFeedLog("✕", "text-[#FF3B5C]", `Workspace ${seat.label} manually released.`);
+        showToast("Session Released", `Desk ${seat.label} has been listed to open listings.`);
+        
+        recalculateAggregates();
+      });
+
+      function updateTimerDisplay(totalSeconds) {
+        const display = document.getElementById("sidebar-countdown-value");
+        if (!display) return;
+
+        const mins = Math.floor(totalSeconds / 60);
+        const secs = totalSeconds % 60;
+        display.innerText = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+      }
+
+      // ==========================================
+      // LIVE NOTIFICATION & CHRONO CLOCK TICK LOOPS
+      // ==========================================
+      function startGlobalSchedulers() {
+        // Ticks down timers every single second
+        setInterval(() => {
+          let stateChanged = false;
+
+          seats.forEach((seat) => {
+            if (seat.status === "reserved" || seat.status === "away") {
+              if (seat.timeLeft > 0) {
+                seat.timeLeft -= 1;
+                
+                // If it is our active selection, refresh elements
+                if (selectedSeatId === seat.id) {
+                  updateTimerDisplay(seat.timeLeft);
+                }
+
+                // If timer runs down to zero exactly
+                if (seat.timeLeft <= 0) {
+                  triggerVerificationModal(seat.id);
+                  stateChanged = true;
+                }
+              }
+            }
+          });
+
+          if (stateChanged) {
+            recalculateAggregates();
+          }
+        }, 1000);
+
+        // Clocks visual updates loop
+        function updateTimelineDigital() {
+          const now = new Date();
+          const formatOptions = { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true };
+          const timeStr = now.toLocaleTimeString('en-US', formatOptions);
+          const monthStr = now.toLocaleString('en-US', { month: 'short' });
+          const dayStr = now.getDate();
+          
+          const clockDisplay = document.getElementById("dash-live-clock");
+          if (clockDisplay) {
+            clockDisplay.innerText = `${timeStr} · ${monthStr.toUpperCase()} ${dayStr}`;
+          }
+          requestAnimationFrame(updateTimelineDigital);
+        }
+        requestAnimationFrame(updateTimelineDigital);
+
+        // Periodic environmental state generator loop ticks (every 8 seconds)
+        setInterval(triggerRandomTickSimulation, 8000);
+      }
+
+      function triggerRandomTickSimulation() {
+        const rand = Math.random();
+
+        if (rand < 0.15) {
+          // 15% Probability check: Pick one available seat to reserve
+          const freeSeats = seats.filter(s => s.status === "available");
+          if (freeSeats.length > 5) {
+            const pick = freeSeats[Math.floor(Math.random() * freeSeats.length)];
+            pick.status = "reserved";
+            pick.timeLeft = Math.floor((30 + Math.random() * 150) * 60);
+            updateSeatMesh(pick.id);
+            
+            prependFeedLog("✓", "text-[#FFB347]", `Seat ${pick.label} reserved by remote user portal.`);
+            showToast("System Reservation", `Space ${pick.label} is on queue hold for remote user.`);
+            
+            // Sync with elements
+            if (selectedSeatId === pick.id) {
+              selectSeat(pick.id);
+            }
+            recalculateAggregates();
+          }
+        } 
+        else if (rand < 0.25) {
+          // 10% Probability check: Pick one reserved/away seat to restore to standard available
+          const holdSeats = seats.filter(s => s.status === "reserved" || s.status === "away");
+          if (holdSeats.length > 1) {
+            const pick = holdSeats[Math.floor(Math.random() * holdSeats.length)];
+            pick.status = "available";
+            pick.timeLeft = 0;
+            updateSeatMesh(pick.id);
+            
+            prependFeedLog("✕", "text-[#00FFD4]", `Seat ${pick.label} hold duration expired and released.`);
+            showToast("Timer Expired", `Floor space ${pick.label} has auto-released back to active map.`);
+            
+            // Sync with elements
+            if (selectedSeatId === pick.id) {
+              selectSeat(pick.id);
+            }
+            recalculateAggregates();
+          }
+        }
+      }
+
+      // ==========================================
+      // CONTINUE SESSION MODAL ENGINE
+      // ==========================================
+      function triggerVerificationModal(seatId) {
+        modalSeatId = seatId;
+        modalSecondsRemaining = 30;
+
+        const overlay = document.getElementById("session-modal-overlay");
+        const digits = document.getElementById("modal-timer-digits");
+
+        if (overlay && digits) {
+          overlay.classList.remove("hidden");
+          overlay.classList.add("flex");
+          digits.innerText = modalSecondsRemaining;
+          
+          // Clear previous instances if any
+          if (modalCountdownTimer) clearInterval(modalCountdownTimer);
+
+          modalCountdownTimer = setInterval(() => {
+            modalSecondsRemaining -= 1;
+            digits.innerText = modalSecondsRemaining;
+
+            if (modalSecondsRemaining <= 0) {
+              // Expelled checkout
+              clearInterval(modalCountdownTimer);
+              autoReleaseModalSeat();
+            }
+          }, 1000);
+        }
+      }
+
+      function extendActiveSession() {
+        if (modalSeatId !== null) {
+          const seat = seats[modalSeatId];
+          if (seat) {
+            seat.status = "occupied";
+            seat.timeLeft = 0;
+            updateSeatMesh(modalSeatId);
+            
+            prependFeedLog("✓", "text-[#00FFD4]", `Session on desk ${seat.label} extended.`);
+            showToast("Session Extended", `Your occupied reservation on ${seat.label} is restored and active.`);
+            
+            if (selectedSeatId === modalSeatId) {
+              selectSeat(modalSeatId);
+            }
+            recalculateAggregates();
+          }
+        }
+        closeVerificationModal();
+      }
+
+      function releaseModalSeat() {
+        if (modalSeatId !== null) {
+          const seat = seats[modalSeatId];
+          if (seat) {
+            seat.status = "available";
+            seat.timeLeft = 0;
+            updateSeatMesh(modalSeatId);
+            
+            prependFeedLog("✕", "text-[#FF3B5C]", `Seat ${seat.label} space released.`);
+            showToast("Workspace Released", `Desk ${seat.label} is now open for new check-ins.`);
+            
+            if (selectedSeatId === modalSeatId) {
+              selectSeat(modalSeatId);
+            }
+            recalculateAggregates();
+          }
+        }
+        closeVerificationModal();
+      }
+
+      function autoReleaseModalSeat() {
+        if (modalSeatId !== null) {
+          const seat = seats[modalSeatId];
+          if (seat) {
+            seat.status = "available";
+            seat.timeLeft = 0;
+            updateSeatMesh(modalSeatId);
+            
+            prependFeedLog("✕", "text-[#FF3B5C]", `Desk ${seat.label} auto-released after no confirmation response.`);
+            showToast("System Reclaimed", `Space ${seat.label} reclaimed automatically to secure optimal efficiency.`);
+            
+            if (selectedSeatId === modalSeatId) {
+              selectSeat(modalSeatId);
+            }
+            recalculateAggregates();
+          }
+        }
+        closeVerificationModal();
+      }
+
+      function closeVerificationModal() {
+        const overlay = document.getElementById("session-modal-overlay");
+        if (overlay) {
+          overlay.classList.remove("flex");
+          overlay.classList.add("hidden");
+        }
+        if (modalCountdownTimer) {
+          clearInterval(modalCountdownTimer);
+        }
+        modalSeatId = null;
+      }
+
+      // ==========================================
+      // LIVE LOGS / FEED CONTROLLER
+      // ==========================================
+      function prependFeedLog(icon, colorClass, text) {
+        const now = new Date();
+        const hrs = now.getHours().toString().padStart(2, '0');
+        const mins = now.getMinutes().toString().padStart(2, '0');
+        const timeStr = `${hrs}:${mins}`;
+
+        activityLogs.unshift({ icon, colorClass, text, time: timeStr });
+        if (activityLogs.length > 20) {
+          activityLogs.pop();
+        }
+
+        renderBookingFeed();
+        renderDashFeed();
+      }
+
+      function renderBookingFeed() {
+        const feed = document.getElementById("booking-feed");
+        if (!feed) return;
+
+        feed.innerHTML = activityLogs.map(log => `
+          <div class="flex items-start gap-1.5 py-0.5 border-b border-white/2">
+            <span class="${log.colorClass} font-bold">${log.icon}</span>
+            <span class="flex-1">${log.text}</span>
+            <span class="text-white/20 select-none">${log.time}</span>
+          </div>
+        `).join("");
+      }
+
+      function renderDashFeed() {
+        const feed = document.getElementById("dash-activity-feed");
+        if (!feed) return;
+
+        feed.innerHTML = activityLogs.map(log => {
+          let leftBarColor = "border-l-[#00FFD4]";
+          if (log.colorClass.includes("FF3B5C")) leftBarColor = "border-l-[#FF3B5C]";
+          if (log.colorClass.includes("FFB347")) leftBarColor = "border-l-[#FFB347]";
+
+          return `
+            <div class="pl-2.5 py-1.5 border-l-2 ${leftBarColor} bg-white/2 hover:bg-white/4 rounded-r-md transition-all">
+              <p class="text-[0.7rem] text-white/80 font-medium leading-tight">${log.text}</p>
+              <span class="text-[0.55rem] text-white/30 uppercase mt-0.5 font-mono block">${log.time}</span>
+            </div>
+          `;
+        }).join("");
+      }
+
+      // ==========================================
+      // AGGREGATIONS & KPI CALCULATORS
+      // ==========================================
+      function recalculateAggregates() {
+        const avail = seats.filter(s => s.status === "available").length;
+        const occupied = seats.filter(s => s.status === "occupied").length;
+        const away = seats.filter(s => s.status === "away").length;
+        const reserved = seats.filter(s => s.status === "reserved").length;
+
+        // Header element
+        const headerCount = document.getElementById("header-available-count");
+        if (headerCount) headerCount.innerText = avail;
+
+        // Dashboard specific metrics updates
+        updateDashKPIs(avail, occupied, away, reserved);
+        buildHeatmap();
+        updateZoneVisualizers();
+      }
+
+      function updateDashKPIs(pAvail, pOccupied, pAway, pReserved) {
+        const avail = typeof pAvail === 'number' ? pAvail : seats.filter(s => s.status === "available").length;
+        const occupied = typeof pOccupied === 'number' ? pOccupied : seats.filter(s => s.status === "occupied").length;
+        const away = typeof pAway === 'number' ? pAway : seats.filter(s => s.status === "away").length;
+        const reserved = typeof pReserved === 'number' ? pReserved : seats.filter(s => s.status === "reserved").length;
+
+        // Sync values to DOM nodes elements
+        const availEl = document.getElementById("kpi-available-value");
+        const occupiedEl = document.getElementById("kpi-occupied-value");
+        const awayEl = document.getElementById("kpi-away-value");
+        const reservedEl = document.getElementById("kpi-reserved-value");
+
+        if (availEl) availEl.innerText = avail;
+        if (occupiedEl) occupiedEl.innerText = occupied;
+        if (awayEl) awayEl.innerText = away;
+        if (reservedEl) reservedEl.innerText = reserved;
+
+        // Adjust landing UI stats value dynamically
+        const uRate = Math.round((occupied / TOTAL_SEATS) * 100);
+        const uStat = document.getElementById("stat-utilisation");
+        if (uStat) uStat.innerText = `${uRate}%`;
+
+        // Render dashboard grid schematic layout
+        renderSchematicMatrix();
+      }
+
+      // ==========================================
+      // DASHBOARD SCHEMATIC GRAPHICS
+      // ==========================================
+      function renderSchematicMatrix() {
+        const wrapper = document.getElementById("dash-matrix-wrapper");
+        if (!wrapper) return;
+
+        wrapper.innerHTML = seats.map(seat => {
+          let colorBg = "bg-[#00FFD4]";
+          if (seat.status === "occupied") colorBg = "bg-[#FF3B5C]";
+          if (seat.status === "reserved" || seat.status === "away") colorBg = "bg-[#FFB347]";
+
+          return `
+            <div onclick="drilldownSeatTelemetry(${seat.id})" 
+                 class="h-6 rounded-sm select-none cursor-pointer flex items-center justify-center text-[0.55rem] font-bold font-mono text-[#0A0A0F] ${colorBg} bg-opacity-70 hover:bg-opacity-100 transform hover:scale-110 active:scale-95 transition-all"
+                 title="${seat.label} · Status: ${seat.status}">
+              ${seat.label}
+            </div>
+          `;
+        }).join("");
+      }
+
+      function drilldownSeatTelemetry(seatId) {
+        showView("library");
+        setTimeout(() => {
+          selectSeat(seatId);
+        }, 120);
+        showToast("Telemetry Sync", `Terminal ${seats[seatId].label} pulled to interactive desk monitor.`);
+      }
+
+      function buildHeatmap() {
+        const container = document.getElementById("heatmap-grid");
+        if (!container) return;
+
+        // Populate standard elements
+        container.innerHTML = heatmapValues.map((val, idx) => {
+          const opacity = 0.15 + (val / 100) * 0.85;
+          return `
+            <div class="h-7 rounded bg-[#00FFD4] transition-all hover:scale-105"
+                 style="opacity: ${opacity}"
+                 title="Hour ${idx + 7}:00 · Loading: ${val}%">
+            </div>
+          `;
+        }).join("");
+      }
+
+      function buildAIBars() {
+        const container = document.getElementById("ai-bars-container");
+        if (!container) return;
+
+        const actualVals = [72, 85, 91, 88, 76];
+        const forecastVals = [93, 97, 85];
+
+        let html = "";
+        
+        // Solid gradients elements
+        actualVals.forEach((val, idx) => {
+          const heightPercent = val;
+          html += `
+            <div class="flex-1 flex flex-col justify-end h-full">
+              <div class="w-[85%] mx-auto bg-gradient-to-t from-[#00c4a4] to-[#00FFD4] rounded-t-sm hover:scale-105 transition-all"
+                   style="height: ${heightPercent}%"
+                   title="Historical Occupancy: ${val}%">
+              </div>
+            </div>
+          `;
+        });
+
+        // Striped Hatched projection items template
+        forecastVals.forEach((val, idx) => {
+          const heightPercent = val;
+          html += `
+            <div class="flex-1 flex flex-col justify-end h-full">
+              <div class="w-[85%] mx-auto rounded-t-sm border border-dashed border-[#00FFD4]/60 hatched-bar hover:scale-105 transition-all"
+                   style="height: ${heightPercent}%"
+                   title="Projected Neural Forecast Load: ${val}%">
+              </div>
+            </div>
+          `;
+        });
+
+        container.innerHTML = html;
+      }
+
+      function toggleAIForecast() {
+        aiEnabled = !aiEnabled;
+        const switchEl = document.getElementById("ai-toggle-switch");
+        const knobEl = document.getElementById("ai-toggle-knob");
+        const card = document.getElementById("ai-forecast-card");
+
+        if (aiEnabled) {
+          switchEl.className = "w-9 h-5 rounded-full p-0.5 bg-[#00FFD4]/20 border border-[#00FFD4]/40 relative transition-all duration-300";
+          knobEl.className = "absolute block w-4 h-4 rounded-full bg-[#00FFD4] left-4 top-0.5 transition-all";
+          if (card) card.style.opacity = "1";
+          showToast("AI Forecast Online", "Advanced machine schedule forecast model synchronized with matrix telemetry.");
+        } else {
+          switchEl.className = "w-9 h-5 rounded-full p-0.5 bg-white/10 relative transition-all duration-300";
+          knobEl.className = "absolute block w-4 h-4 rounded-full bg-white/40 left-0.5 top-0.5 transition-all";
+          if (card) card.style.opacity = "0.3";
+          showToast("AI Forecast Disconnected", "Turnoff requested. Predictive projection matrix offline.");
+        }
+      }
+
+      function updateZoneVisualizers() {
+        // Calculate standard thermal statuses per zone partition
+        for (let idx = 0; idx < 8; idx++) {
+          const el = document.getElementById(`zone-circle-${idx}`);
+          if (!el) continue;
+
+          // Approximate occupancy metrics (ranges based on index mapping)
+          const rangeStart = idx * 15;
+          const zoneSeats = seats.slice(rangeStart, rangeStart + 15);
+          const occupiedCount = zoneSeats.filter(s => s.status === 'occupied').length;
+          const ratio = occupiedCount / 15;
+
+          // Color classification
+          el.className = "aspect-square rounded-md flex items-center justify-center p-1 hover:scale-110 active:scale-95 transition-all text-[0.6rem] font-bold text-[#0A0A0F] ";
+          
+          if (ratio > 0.8) {
+            el.classList.add("bg-[#FF3B5C]", "text-white");
+          } else if (ratio > 0.5) {
+            el.classList.add("bg-[#FFB347]", "text-white");
+          } else {
+            el.classList.add("bg-[#00FFD4]", "text-[#0A0A0F]");
+          }
+        }
+      }
+
+      // ==========================================
+      // INITIAL SYSTEM BOOTSTRAPPER
+      // ==========================================
+      window.addEventListener("DOMContentLoaded", () => {
+        initData();
+        renderBookingFeed();
+        startGlobalSchedulers();
+        
+        // Initial landing layout paint loading ThreeJS
+        initThreeJS('landing-canvas-container');
+        
+        // Trigger initial icon paints
+        if (typeof lucide !== 'undefined') {
+          lucide.createIcons();
+        }
+      });
+    </script>
+  </body>
+</html>
